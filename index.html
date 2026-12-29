@@ -82,6 +82,7 @@ const keys={};addEventListener('keydown',e=>{
   if(key==='r' && !e.repeat && (gameState==='playing'||gameState==='paused')) startCountdown(true);
   if(e.code==='KeyC' && !e.repeat){
     cameraMode=cameraMode==='chase'?'cockpit':'chase';
+    if(gameState==='menu')defaultCameraMode=cameraMode;
     updateCameraLabels();
     updateCameraSetting();
   }
