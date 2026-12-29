@@ -9,6 +9,13 @@ export const RIVAL_PROFILES = [
   { vehicleId: 'damaska', color: 0xf2f3f5, topSpeed: 156, acceleration: 20, cornering: 13.8, lane: -1.4 }
 ];
 
+// Only for the supercar race.
+export const SPORT_RIVAL_PROFILES = [
+  { vehicleId: 'boron', color: 0xb52e27, topSpeed: 268, acceleration: 37, cornering: 19, lane: -2.6 },
+  { vehicleId: 'boron', color: 0x15181c, topSpeed: 262, acceleration: 36, cornering: 18, lane: 2.6 },
+  { vehicleId: 'boron', color: 0x176f9d, topSpeed: 256, acceleration: 35, cornering: 17.2, lane: -1.4 }
+];
+
 // Corner limits plus a backward pass, so rivals brake before a corner and not inside it.
 export function buildSpeedProfile(track, cornering, topSpeed, braking = 14) {
   const count = track.samples.length;

@@ -1,7 +1,10 @@
 import { createEngineSound } from './EngineSound.js';
 import { createGearbox } from './Gearbox.js';
 
-// Every sound is synthesised, so there are no audio files to download or license.
+// Engines, nitro and wind are synthesised. Tyres and crashes are short recordings (made by
+// tools/sounds/build.sh); until they load, synthesised versions play instead.
+const RECORDINGS = { squeal: 'tire-squeal.wav', crash: 'crash-heavy.mp3', hit: 'hit-light.mp3' };
+
 export function createAudioManager() {
   let context = null;
   let master = null;
@@ -13,6 +16,8 @@ export function createAudioManager() {
   let profile = null;
   let gearbox = null;
   let volume = 0.55;
+  const recordings = {};
+  let tireLoop = null;
   let wasThrottle = false;
   let wasBoosting = false;
 
@@ -64,12 +69,47 @@ export function createAudioManager() {
       squeal = createNoiseLayer([[880, 14, 2.4], [1320, 18, 1.8], [2150, 10, 0.7]]);
       nitro = createNoiseLayer([[700, 0.8, 1], [2600, 0.9, 0.6]]);
       startEngine();
+      loadRecordings();
       return true;
     } catch (error) {
       console.warn('Ovoz ishga tushmadi', error);
       context = null;
       return false;
     }
+  }
+
+  async function loadRecordings() {
+    await Promise.all(Object.entries(RECORDINGS).map(async ([name, file]) => {
+      try {
+        const response = await fetch(import.meta.env.BASE_URL + 'sounds/' + file);
+        if (!response.ok) throw new Error(String(response.status));
+        recordings[name] = await context.decodeAudioData(await response.arrayBuffer());
+      } catch (error) {
+        console.warn('Ovoz yuklanmadi: ' + file, error);
+      }
+    }));
+    if (!recordings.squeal) return;
+    const source = context.createBufferSource();
+    source.buffer = recordings.squeal;
+    source.loop = true;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(gain);
+    gain.connect(master);
+    source.start();
+    tireLoop = { source, gain };
+  }
+
+  function playRecording(buffer, level) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    // A slightly different pitch each time, so repeated hits do not sound identical.
+    source.playbackRate.value = 0.9 + Math.random() * 0.2;
+    const gain = context.createGain();
+    gain.gain.value = level;
+    source.connect(gain);
+    gain.connect(master);
+    source.start();
   }
 
   function startEngine() {
@@ -159,7 +199,11 @@ export function createAudioManager() {
     setParam(wind.filters[0].frequency, 350 + pace * 900, 0.2);
 
     const slide = Math.min(1, Math.max(0, (Math.abs(lateralVelocity) - 2.5) / 7));
-    setParam(squeal.gain, active ? slide * 0.42 : 0, 0.06);
+    setParam(squeal.gain, active && !tireLoop ? slide * 0.42 : 0, 0.06);
+    if (tireLoop) {
+      setParam(tireLoop.gain.gain, active ? Math.sqrt(slide) * 0.9 : 0, active && slide > 0 ? 0.05 : 0.09);
+      setParam(tireLoop.source.playbackRate, 0.86 + slide * 0.16 + (Math.random() - 0.5) * 0.06, 0.12);
+    }
     // A slightly wandering pitch keeps the squeal from sounding like a whistle.
     const waver = 1 + slide * 0.12 + (Math.random() - 0.5) * 0.05;
     [880, 1320, 2150].forEach((frequency, i) => setParam(squeal.filters[i].frequency, frequency * waver, 0.04));
@@ -179,9 +223,16 @@ export function createAudioManager() {
     getVolume: () => volume,
     update,
     playImpact: (strength = 0.5) => {
+      const heavy = strength > 0.45;
+      const recording = heavy ? recordings.crash : recordings.hit;
+      if (recording) {
+        playRecording(recording, heavy ? 0.7 + strength * 0.7 : 0.5 + strength * 1.6);
+        playTone(100, 0.2, 'sine', 0.2 + strength * 0.4, 0, 42);
+        return;
+      }
       playTone(110, 0.24, 'sine', 0.5 + strength * 0.8, 0, 42);
       playNoise({ frequency: 700, type: 'lowpass', duration: 0.16 + strength * 0.14, peak: 0.5 + strength * 1.1 });
-      if (strength > 0.45) for (const ring of [1730, 2590]) playNoise({ frequency: ring, q: 22, duration: 0.3, peak: strength, delay: 0.015 });
+      if (heavy) for (const ring of [1730, 2590]) playNoise({ frequency: ring, q: 22, duration: 0.3, peak: strength, delay: 0.015 });
     },
     playUI: () => playTone(560, 0.055, 'sine', 0.045),
     playCountdown: (number = 1) => playTone(390 + number * 65, 0.13, 'triangle', 0.11),

@@ -8,14 +8,18 @@ import { TASHKENT_TRACK } from './world/tracks/tashkent.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
-import { RACE_CONFIG, createRaceSimulation } from './race/RaceSimulation.js';
+import { CHECKPOINTS, createRaceSimulation } from './race/RaceSimulation.js';
 import { createLaunchTimer } from './race/LaunchStart.js';
+import { MEDAL_NAMES, RACE_MODES, getRaceMode, resultRank } from './race/RaceModes.js';
+import { createGhost, createGhostRecorder } from './race/Ghost.js';
+import { createGhostCar } from './race/GhostCar.js';
 import { createRivalFleet } from './race/RivalFleet.js';
 import { createParticles } from './effects/Particles.js';
 import { createUIManager, formatMoney, formatTime } from './ui/UIManager.js';
 import { createMinimap } from './ui/Minimap.js';
 import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
+import { createRecords } from './progression/Records.js';
 import { createAudioManager } from './audio/AudioManager.js';
 import { ENGINE_PROFILES } from './audio/EngineProfiles.js';
 import { createGraphicsManager } from './graphics/GraphicsManager.js';
@@ -42,15 +46,19 @@ const { car } = playerCar;
 let { wheels } = playerCar;
 
 const race = createRaceSimulation(track);
-const rivalFleet = createRivalFleet(THREE, scene, race.rivals);
+const rivalFleet = createRivalFleet(THREE, scene, race);
+const ghostCar = createGhostCar(THREE, scene);
 const garage = createGarageScene(THREE, paintedVehicle(selectedVehicle), world.environment);
 const cameraController = createCameraController({ THREE, camera });
 const particles = createParticles(THREE, scene);
 const launchTimer = createLaunchTimer();
 const minimap = createMinimap(get('minimap'), track);
+const records = createRecords(track.id);
 
-// v2: records from before cars got realistic speeds cannot be beaten any more.
-const BEST_TIME_KEY = 'apexBestTime:v2:' + track.id;
+let raceMode = getRaceMode('sprint');
+let ghost = null;
+let ghostRecorder = null;
+let lastKnockoutCue = 0;
 let gameState = 'menu';
 let cameraMode = 'chase';
 let defaultCameraMode = 'chase';
@@ -66,8 +74,16 @@ let mobileDisplay = null;
 
 const updateCameraLabels = () => ui.updateCameraLabels(defaultCameraMode);
 
-function resetRace() {
-  race.reset();
+function resetRace(mode) {
+  race.setMode(mode);
+  ghost = null;
+  ghostRecorder = null;
+  if (mode.ghost) {
+    ghost = createGhost(records.getGhost(selectedVehicle.id));
+    ghostRecorder = createGhostRecorder();
+    if (ghost) ghostCar.setVehicle(selectedVehicle);
+  }
+  ghostCar.update(null);
   particles.clear();
   cameraController.snap(race.player);
 }
@@ -78,7 +94,7 @@ if (economy.refund > 0) {
 
 function showMainMenu() {
   gameState = 'menu';
-  const best = Number(localStorage.getItem(BEST_TIME_KEY));
+  const best = records.get(getRaceMode('sprint'));
   setText('menuVehicle', selectedVehicle.name);
   setText('menuCredits', formatMoney(economy.getState().credits));
   setText('menuBest', best ? formatTime(best) : '—');
@@ -108,7 +124,8 @@ function renderMenuScene(now) {
 }
 
 function returnToMenu() {
-  resetRace();
+  // The menu always shows the ordinary rivals on the grid.
+  resetRace(getRaceMode('sprint'));
   showMainMenu();
 }
 
@@ -258,12 +275,61 @@ function updateTuning() {
   setText('buyPaint', previewPaint === null ? 'RANG TANLANG' : 'RANGNI OLISH · ' + formatMoney(PAINT_PRICE));
 }
 
+// --- Race modes ---------------------------------------------------------------
+
+const formatScore = (score) => score.toLocaleString('en-US').replaceAll(',', ' ');
+const formatRecord = (mode, value) => (mode.record === 'score' ? formatScore(value) : formatTime(value));
+
+const modeCards = RACE_MODES.map((mode) => {
+  const card = document.createElement('button');
+  card.className = 'mode-card';
+  card.innerHTML = `<strong>${mode.name}</strong><span>${mode.text}</span><small><b>${formatMoney(mode.rewards[0])}</b><i></i></small>`;
+  card.addEventListener('click', () => chooseMode(mode));
+  get('modeList').append(card);
+  return { mode, card, best: card.querySelector('i') };
+});
+
+function showModes() {
+  returnToMenu();
+  for (const { mode, card, best } of modeCards) {
+    const locked = Boolean(mode.requires) && !economy.isOwned(mode.requires);
+    const record = records.get(mode, selectedVehicle.id);
+    card.classList.toggle('locked', locked);
+    best.textContent = locked ? getVehicleById(mode.requires).name + ' kerak' : record ? 'Rekord ' + formatRecord(mode, record) : '';
+  }
+  setText('modeStatus', '');
+  ui.setOverlayPanel('modePanel');
+}
+
+function chooseMode(mode) {
+  if (mode.requires && selectedVehicle.id !== mode.requires) {
+    const vehicle = getVehicleById(mode.requires);
+    if (!economy.selectVehicle(vehicle.id)) {
+      setText('modeStatus', 'Bu poyga uchun ' + vehicle.name + ' kerak. Uni garajdan ' + formatMoney(vehicle.price) + ' ga olasiz.');
+      return;
+    }
+    selectedVehicle = vehicle;
+    refreshPlayerVehicle();
+  }
+  raceMode = mode;
+  startRace();
+}
+
+function countdownText(mode) {
+  if (mode.knockoutEvery) return 'HAR ' + mode.knockoutEvery + ' SONIYADA OXIRGI MASHINA CHIQADI';
+  if (mode.drift) return 'BURILISHDA QO‘L TORMOZINI BOSIB SIRPANING';
+  if (mode.ghost) return ghost ? 'ARVOHINGIZNI QUVIB O‘TING' : 'BIRINCHI AYLANANGIZ ARVOHGA AYLANADI';
+  return mode.laps + ' AYLANA · ' + mode.rivals.length + ' RAQIB';
+}
+
 // --- Race flow --------------------------------------------------------------
 
 function startRace() {
   audio.unlock();
   mobileDisplay?.enterImmersiveMode();
-  resetRace();
+  resetRace(raceMode);
+  setText('countdownText', countdownText(raceMode));
+  lastKnockoutCue = 0;
   launchTimer.reset();
   cameraMode = defaultCameraMode;
   updateCameraLabels();
@@ -322,18 +388,37 @@ function resumeGame() {
 function finishRace() {
   gameState = 'results';
   audio.playFinish();
-  const won = race.position === 1;
-  const storedBest = Number(localStorage.getItem(BEST_TIME_KEY)) || Infinity;
-  const isRecord = race.elapsed < storedBest;
-  if (isRecord) localStorage.setItem(BEST_TIME_KEY, String(race.elapsed));
-  const reward = economy.awardRaceReward(race.position);
-  setText('resultTitle', won ? 'G‘ALABA!' : race.position + '-O‘RIN');
-  setText('resultMessage', won ? 'Zo‘r haydadingiz! Bu ko‘chalar sizniki.' : 'Yaxshi poyga bo‘ldi. Yana bir urinib ko‘ring!');
-  setText('resultPosition', race.position + ' / ' + (race.rivals.length + 1));
+  const { mode } = race;
+  const rank = resultRank(mode, race, selectedVehicle.id);
+  const value = mode.record === 'score' ? race.drift.score : race.elapsed;
+  const previous = records.get(mode, selectedVehicle.id);
+  const isRecord = records.submit(mode, selectedVehicle.id, value);
+  if (ghostRecorder && isRecord) {
+    ghostRecorder.record(race, true);
+    records.saveGhost(selectedVehicle.id, ghostRecorder.save());
+  }
+  const reward = mode.rewards[rank];
+  const state = economy.awardRaceReward(reward);
+
+  if (mode.medals) {
+    setText('resultTitle', rank < 3 ? MEDAL_NAMES[rank] + ' MEDAL' : 'MARRA');
+    setText('resultMessage', isRecord && previous ? 'O‘z rekordingizni yangiladingiz!'
+      : rank === 0 ? 'Zo‘r natija!' : 'Yana bir urinib ko‘ring, ' + MEDAL_NAMES[Math.max(0, rank - 1)].toLowerCase() + ' yaqin!');
+    setText('resultPositionLabel', mode.drift ? 'OCHKO' : 'MEDAL');
+    setText('resultPosition', mode.drift ? formatScore(race.drift.score) : MEDAL_NAMES[rank]);
+  } else {
+    setText('resultTitle', rank === 0 ? 'G‘ALABA!' : race.position + '-O‘RIN');
+    setText('resultMessage', rank === 0 ? 'Zo‘r haydadingiz! Bu ko‘chalar sizniki.'
+      : mode.knockoutEvery ? 'Siz oxirgi bo‘lib qoldingiz. Yana bir urinib ko‘ring!' : 'Yaxshi poyga bo‘ldi. Yana bir urinib ko‘ring!');
+    setText('resultPositionLabel', 'O‘RIN');
+    setText('resultPosition', race.position + ' / ' + (mode.rivals.length + 1));
+  }
   setText('resultTime', formatTime(race.elapsed));
-  setText('resultBest', isRecord ? 'YANGI REKORD!' : formatTime(storedBest));
-  setText('resultReward', '+' + formatMoney(reward.amount));
-  setText('resultBalance', formatMoney(reward.state.credits));
+  setText('resultBestLabel', mode.record ? 'REKORD' : 'CHIQQAN RAQIBLAR');
+  setText('resultBest', !mode.record ? String(mode.rivals.length - race.rivals.length)
+    : isRecord ? 'YANGI!' : previous ? formatRecord(mode, previous) : '—');
+  setText('resultReward', '+' + formatMoney(reward));
+  setText('resultBalance', formatMoney(state.credits));
   ui.setOverlayPanel('resultsMenu');
 }
 
@@ -377,7 +462,9 @@ volumeInput.addEventListener('input', () => {
 // --- Controls ---------------------------------------------------------------
 
 const clickActions = {
-  start: startRace,
+  start: showModes,
+  modeBack: showMainMenu,
+  resultsModes: showModes,
   raceAgain: startRace,
   restart: startRace,
   resume: resumeGame,
@@ -419,6 +506,7 @@ const input = createInputManager({
     if (gameState === 'playing' || gameState === 'countdown') pauseGame();
     else if (gameState === 'paused') resumeGame();
     else if (gameState === 'settings') closeSettings();
+    else if (gameState === 'menu') showMainMenu();
     else if (gameState === 'garage') {
       if (get('garageTuning').classList.contains('hidden')) showMainMenu();
       else showTuning(false);
@@ -442,9 +530,21 @@ const input = createInputManager({
 
 // --- Frame ------------------------------------------------------------------
 
-function handleImpacts(now) {
+function handleRaceEvents(now) {
   const { player } = race;
   for (const event of race.events) {
+    if (event.type === 'knockout') {
+      ui.showNotice(getVehicleById(event.vehicleId).name + ' CHIQDI!');
+      audio.playGo();
+      continue;
+    }
+    if (event.type === 'drift-banked') {
+      ui.showNotice('+' + formatScore(event.points) + ' OCHKO');
+      audio.playUI();
+      continue;
+    }
+    if (event.type === 'drift-lost') ui.showNotice('OCHKO KUYDI!');
+    if (!event.impact) continue;
     if (now - lastImpactAt < 120) continue;
     lastImpactAt = now;
     const strength = Math.min(1, event.impact / 14);
@@ -513,12 +613,17 @@ function animate(now) {
 
   if (playing) {
     race.update(dt, controls, vehicleConfig);
-    handleImpacts(now);
+    handleRaceEvents(now);
+    ghostRecorder?.record(race);
+    const cue = Math.ceil(race.knockoutAt - race.elapsed);
+    if (cue <= 3 && cue > 0 && cue !== lastKnockoutCue) audio.playCountdown(cue);
+    lastKnockoutCue = cue;
   }
   if (gameState !== 'paused' && gameState !== 'settings') {
     const motion = playing ? dt : 0;
     updatePlayerVisuals(motion, controls);
     rivalFleet.update(motion);
+    ghostCar.update(playing ? ghost?.at(race.elapsed) : null);
     particles.update(motion, renderer.domElement.height);
     world.follow(player.x, player.z);
     cameraController.update({ dt, mode: cameraMode, state: player, hood: selectedVehicle.hoodCamera });
@@ -526,7 +631,7 @@ function animate(now) {
 
   if (now - lastHudUpdate >= 66) {
     lastHudUpdate = now;
-    ui.updateRaceHUD(race, RACE_CONFIG.checkpoints);
+    ui.updateRaceHUD(race, CHECKPOINTS, ghost && race.elapsed > 1 ? ghost.delta(race.elapsed, race.progress) : null);
     minimap.draw(player, race.rivals);
   }
   audio.update({

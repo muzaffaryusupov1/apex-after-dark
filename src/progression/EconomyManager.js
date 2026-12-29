@@ -3,7 +3,6 @@ import { MAX_UPGRADE_LEVEL, PAINT_COLORS, PAINT_PRICE, UPGRADES, upgradePrice } 
 
 const STORAGE_KEY = 'apexSaveV1';
 const STARTING_CREDITS = 1000;
-const RACE_REWARDS = { 1: 1200, 2: 800, 3: 550, 4: 350 };
 
 export function createEconomyManager(catalog) {
   const validIds = new Set(catalog.map((vehicle) => vehicle.id));
@@ -135,12 +134,11 @@ export function createEconomyManager(catalog) {
     return true;
   }
 
-  function awardRaceReward(position) {
-    const amount = RACE_REWARDS[position] || RACE_REWARDS[4];
+  function awardRaceReward(amount) {
     save.credits += amount;
     save.racesCompleted += 1;
     persist();
-    return { amount, state: getState() };
+    return getState();
   }
 
   persist();

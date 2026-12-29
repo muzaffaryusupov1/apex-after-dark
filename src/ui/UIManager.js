@@ -1,4 +1,4 @@
-const OVERLAY_PANELS = ['mainMenu', 'pauseMenu', 'settingsMenu', 'countdownPanel', 'resultsMenu', 'garagePanel'];
+const OVERLAY_PANELS = ['mainMenu', 'pauseMenu', 'settingsMenu', 'countdownPanel', 'resultsMenu', 'garagePanel', 'modePanel'];
 const CAMERA_NAMES = { chase: 'ORQADAN', cockpit: 'ICHKARIDAN' };
 
 export const formatTime = (seconds) => {
@@ -37,8 +37,12 @@ export function createUIManager() {
     notice = { text, until: performance.now() + duration };
   }
 
+  const isLastBeforeKnockout = (race) => race.position === race.rivals.length + 1 && race.knockoutAt - race.elapsed < 8;
+
   function getDriveState(race) {
     if (race.wrongWay) return 'TESKARI YO‘NALISH!';
+    if (race.drift?.chain > 0 && race.player.drifting) return Math.round(race.drift.chain) + ' × ' + race.drift.multiplier;
+    if (isLastBeforeKnockout(race)) return 'SIZ OXIRGISIZ! ' + Math.ceil(race.knockoutAt - race.elapsed);
     if (notice && performance.now() < notice.until) return notice.text;
     if (race.player.drifting) return 'DRIFT · NITRO TO‘LYAPTI';
     if (race.player.boosting) return 'NITRO!';
@@ -48,16 +52,43 @@ export function createUIManager() {
     return '';
   }
 
-  function updateRaceHUD(race, checkpoints) {
-    const progress = Math.min(1, Math.max(0, race.progress / race.totalDistance));
-    const speed = Math.abs(race.player.speed);
-    setText('position', race.position + ' / ' + (race.rivals.length + 1));
+  // The first two values and the bar on top depend on the race mode.
+  function updateModeHUD(race, checkpoints, ghostDelta) {
+    const { mode } = race;
+    const left = Math.max(0, race.knockoutAt - race.elapsed);
+    if (mode.drift) {
+      setText('positionLabel', 'OCHKO');
+      setText('position', race.drift.score.toLocaleString('en-US').replaceAll(',', ' '));
+    } else if (mode.ghost) {
+      setText('positionLabel', 'ARVOH');
+      setText('position', ghostDelta === null ? '—' : (ghostDelta > 0 ? '+' : '−') + Math.abs(ghostDelta).toFixed(2));
+    } else {
+      setText('positionLabel', 'O‘RIN');
+      setText('position', race.position + ' / ' + (race.rivals.length + 1));
+    }
+    get('position').classList.toggle('ahead', mode.ghost === true && ghostDelta !== null && ghostDelta <= 0);
+
+    if (mode.knockoutEvery) {
+      setText('distanceLabel', 'CHIQISHGA');
+      setText('raceDistance', left.toFixed(1) + ' S');
+      setText('checkpointStatus', 'OXIRGI MASHINA CHIQADI');
+      return 1 - left / mode.knockoutEvery;
+    }
+    const lap = Math.min(mode.laps, Math.max(1, Math.floor(race.progress / race.track.length) + 1));
+    setText('distanceLabel', 'QOLDI');
     setText('raceDistance', (Math.max(0, race.totalDistance - race.progress) / 1000).toFixed(2) + ' KM');
+    setText('checkpointStatus', mode.laps > 1 ? 'AYLANA ' + lap + ' / ' + mode.laps
+      : race.checkpoint >= checkpoints - 1 ? 'SO‘NGGI QISM' : 'NAZORAT NUQTASI ' + race.checkpoint + ' / ' + checkpoints);
+    return Math.min(1, Math.max(0, race.progress / race.totalDistance));
+  }
+
+  function updateRaceHUD(race, checkpoints, ghostDelta = null) {
+    const progress = updateModeHUD(race, checkpoints, ghostDelta);
+    const speed = Math.abs(race.player.speed);
     setText('time', formatTime(race.elapsed));
-    setText('checkpointStatus', race.checkpoint >= checkpoints - 1 ? 'SO‘NGGI QISM' : 'NAZORAT NUQTASI ' + race.checkpoint + ' / ' + checkpoints);
     setText('speed', String(Math.round(speed)).padStart(3, '0'));
     setText('driveState', getDriveState(race));
-    get('driveState').classList.toggle('warning', race.wrongWay);
+    get('driveState').classList.toggle('warning', race.wrongWay || isLastBeforeKnockout(race));
     get('raceProgressFill').style.width = progress * 100 + '%';
     get('meter').style.width = Math.min(100, (speed / 320) * 100) + '%';
     get('boostMeter').style.width = race.player.boost + '%';

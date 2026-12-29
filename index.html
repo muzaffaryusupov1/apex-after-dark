@@ -25,7 +25,7 @@
   <button id="pauseButton" type="button" aria-label="Pauza">❚❚</button>
   <div class="top">
     <div class="brand">A P E X <b> / </b> TOSHKENT</div>
-    <div class="stat"><div><small>O‘RIN</small><strong id="position"></strong></div><div><small>QOLDI</small><strong id="raceDistance"></strong></div><div><small>VAQT</small><strong id="time"></strong></div></div>
+    <div class="stat"><div><small id="positionLabel">O‘RIN</small><strong id="position"></strong></div><div><small id="distanceLabel">QOLDI</small><strong id="raceDistance"></strong></div><div><small>VAQT</small><strong id="time"></strong></div></div>
   </div>
   <div id="driveState" role="status"></div>
   <div class="bottom">
@@ -68,6 +68,11 @@
       <div><dt>Eng yaxshi vaqt</dt><dd id="menuBest"></dd></div>
     </dl>
     </div>
+  </div>
+  <div class="panel hidden mode-panel" id="modePanel">
+    <div class="mode-head"><h1>POYGA TURI</h1><button class="secondary" id="modeBack">ORQAGA</button></div>
+    <div id="modeList"></div>
+    <p id="modeStatus" role="status"></p>
   </div>
   <div class="panel hidden garage-panel" id="garagePanel">
     <div class="garage-head"><h1>GARAJ</h1><div class="garage-wallet">HISOB <strong id="garageCredits"></strong></div></div>
@@ -113,23 +118,24 @@
     <div class="setting-row"><span>GRAFIKA</span><select id="graphicsQuality" class="quality-select"><option value="low">PAST</option><option value="medium">O‘RTA</option><option value="high">YUQORI</option></select></div>
     <div class="setting-row"><span>OVOZ</span><div class="volume-control"><input id="masterVolume" type="range" min="0" max="100" value="55"><strong id="masterVolumeValue">55%</strong></div></div>
     <p class="hint">POYGADA KAMERANI C TUGMASI ALMASHTIRADI</p>
-    <details class="credits"><summary>3D modellar mualliflari</summary>
+    <details class="credits"><summary>Mualliflar</summary>
       <p>Modellar o‘zgartirilgan: belgilar olib tashlangan, soddalashtirilgan va qayta bo‘yalgan. Litsenziya: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
       <ul>
         <li>Neksa: <a href="https://sketchfab.com/3d-models/daewoo-nexiacielo-90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">“Daewoo - Nexia\Cielo”</a>, sMoKi</li>
         <li>Chumoli: <a href="https://sketchfab.com/3d-models/daewoo-damas-1-bf0bdb9b48e74bed9771c2f25f137f1e" target="_blank" rel="noopener">“Daewoo Damas 1”</a>, ItsDiyor</li>
         <li>Laseta: <a href="https://sketchfab.com/3d-models/lacetti-d3c32dfa9aea435b838a907394e4f0d2" target="_blank" rel="noopener">“Lacetti”</a>, uzb_rx7</li>
       </ul>
+      <p>Ovozlar (CC0, Freesound): audible-edge, squareal, dslrguide.</p>
     </details>
     <div class="menu-actions"><button id="settingsBack">ORQAGA</button></div>
   </div>
-  <div class="panel hidden" id="countdownPanel"><div id="countdown">3</div><p>1 AYLANA · 3 RAQIB</p><p class="launch-hint">«GO» chiqqan zahoti gazni bosing — tez start olasiz</p></div>
+  <div class="panel hidden" id="countdownPanel"><div id="countdown">3</div><p id="countdownText"></p><p class="launch-hint">«GO» chiqqan zahoti gazni bosing — tez start olasiz</p></div>
   <div class="panel hidden" id="resultsMenu">
     <h1 id="resultTitle">MARRA</h1>
     <p id="resultMessage"></p>
-    <div class="result-stats"><div><strong id="resultPosition">1 / 4</strong><span>O‘RIN</span></div><div><strong id="resultTime">00:00</strong><span>VAQT</span></div><div><strong id="resultBest"></strong><span>ENG YAXSHI</span></div></div>
-    <div class="reward-stats"><div><strong id="resultReward">+$1,200</strong><span>MUKOFOT</span></div><div><strong id="resultBalance">$2,200</strong><span>HISOBINGIZDA</span></div></div>
-    <div class="menu-actions"><button id="raceAgain">YANA POYGA</button><button class="secondary" id="resultsMenuButton">BOSH MENYU</button></div>
+    <div class="result-stats"><div><strong id="resultPosition"></strong><span id="resultPositionLabel">O‘RIN</span></div><div><strong id="resultTime"></strong><span>VAQT</span></div><div><strong id="resultBest"></strong><span id="resultBestLabel">ENG YAXSHI</span></div></div>
+    <div class="reward-stats"><div><strong id="resultReward"></strong><span>MUKOFOT</span></div><div><strong id="resultBalance"></strong><span>HISOBINGIZDA</span></div></div>
+    <div class="menu-actions"><button id="raceAgain">YANA POYGA</button><button class="secondary" id="resultsModes">POYGA TURI</button><button class="secondary" id="resultsMenuButton">BOSH MENYU</button></div>
   </div>
 </div>
 <script type="module" src="/src/boot.js"></script>

@@ -30,7 +30,12 @@ export function applyTuning(config, levels = {}) {
 
 // Rivals wait for slower cars and answer part of a faster one's advantage, so races stay close
 // but a better car still pays off. The cap keeps ordinary rivals at believable speeds.
-export function rivalPaceFor(config) {
-  const index = (0.4 * config.grip) / 5.7 + (0.3 * config.acceleration) / 23 + (0.3 * config.maxForwardSpeed) / 175;
+const ORDINARY = { grip: 5.7, acceleration: 23, maxForwardSpeed: 175 };
+export const SPORT = { grip: 7.4, acceleration: 40, maxForwardSpeed: 290 };
+
+// "level" is the car the rivals are matched against at normal pace.
+export function rivalPaceFor(config, level = ORDINARY) {
+  const index = (0.4 * config.grip) / level.grip + (0.3 * config.acceleration) / level.acceleration +
+    (0.3 * config.maxForwardSpeed) / level.maxForwardSpeed;
   return Math.min(1.07, 1 + (index - 1) * (index < 1 ? 0.8 : 0.3));
 }

@@ -1,9 +1,11 @@
 import { createVehicleState, updateVehiclePhysics, refreshDerived } from '../vehicle/VehicleController.js';
 import { collideWithWalls, findCarContact, resolveCarContact } from './Collision.js';
-import { rivalPaceFor } from '../vehicle/Tuning.js';
-import { RIVAL_PROFILES, absorbCollision, createRival, gridSlot, resetRival, updateRival } from './RivalAI.js';
+import { createDriftScore } from './DriftScore.js';
+import { getRaceMode } from './RaceModes.js';
+import { SPORT, rivalPaceFor } from '../vehicle/Tuning.js';
+import { absorbCollision, createRival, gridSlot, resetRival, updateRival } from './RivalAI.js';
 
-export const RACE_CONFIG = { laps: 1, checkpoints: 6 };
+export const CHECKPOINTS = 6;
 const STEP = 1 / 120;
 
 // How strongly the player is sheltered by a car ahead: 0 (clean air) to 1.
@@ -20,13 +22,26 @@ export function draftStrength(player, rivals) {
 }
 
 // The whole race without rendering. Fixed steps make handling identical at any frame rate.
-export function createRaceSimulation(track) {
-  const rivals = RIVAL_PROFILES.map((profile, slot) => createRival(track, profile, slot));
-  const totalDistance = track.length * RACE_CONFIG.laps;
-  const race = { track, rivals, totalDistance, player: null, events: [] };
+export function createRaceSimulation(track, startMode = getRaceMode('sprint')) {
+  const rosters = new Map();
+  const race = { track, player: null, events: [] };
+
+  // Every rival of the mode, including those already knocked out. race.rivals holds the active ones.
+  function roster() {
+    const { rivals: profiles } = race.mode;
+    if (!rosters.has(profiles)) rosters.set(profiles, profiles.map((profile, slot) => createRival(track, profile, slot)));
+    return rosters.get(profiles);
+  }
+
+  function setMode(mode) {
+    race.mode = mode;
+    race.totalDistance = track.length * mode.laps;
+    reset();
+  }
 
   function reset() {
-    const start = gridSlot(track, rivals.length);
+    race.rivals = [...roster()];
+    const start = gridSlot(track, race.rivals.length);
     race.player = createVehicleState(start);
     race.progress = start.progress;
     race.bestProgress = start.progress;
@@ -35,22 +50,37 @@ export function createRaceSimulation(track) {
     race.wrongWay = false;
     race.elapsed = 0;
     race.checkpoint = 0;
-    race.position = rivals.length + 1;
+    race.position = race.rivals.length + 1;
     race.finished = false;
+    race.knockoutAt = race.mode.knockoutEvery ?? Infinity;
+    race.drift = race.mode.drift ? createDriftScore() : null;
     race.accumulator = 0;
     race.events.length = 0;
-    rivals.forEach((rival) => resetRival(rival, track));
+    race.rivals.forEach((rival) => resetRival(rival, track));
+  }
+
+  // The last car leaves the race; if that is the player, the race is over.
+  function knockOutLast() {
+    race.knockoutAt += race.mode.knockoutEvery;
+    const last = race.rivals.reduce((a, b) => (b.progress < a.progress ? b : a));
+    if (race.progress < last.progress) {
+      race.finished = true;
+      return;
+    }
+    race.rivals = race.rivals.filter((rival) => rival !== last);
+    race.events.push({ type: 'knockout', vehicleId: last.profile.vehicleId });
+    race.finished = race.rivals.length === 0;
   }
 
   function step(controls, config) {
-    const { player } = race;
+    const { player, rivals, totalDistance } = race;
     race.elapsed += STEP;
     const draft = draftStrength({ speedKmh: player.speed, progress: race.progress, lateral: race.lateral }, rivals);
     // Builds up quickly and lingers for a moment: long enough to slingshot past.
     player.slipstream += (draft - player.slipstream) * (1 - Math.exp(-(draft > player.slipstream ? 4 : 1.5) * STEP));
     updateVehiclePhysics(player, controls, config, STEP, race.offRoad);
 
-    const paceScale = rivalPaceFor(config);
+    const paceScale = rivalPaceFor(config, race.mode.requires ? SPORT : undefined);
     const traffic = [...rivals, { progress: race.progress, lateral: race.lateral, speedMs: player.speed / 3.6 }];
     for (const rival of rivals) rival.speedMs = rival.speed;
     for (const rival of rivals) updateRival(rival, traffic, track, race.progress, STEP, paceScale);
@@ -76,6 +106,7 @@ export function createRaceSimulation(track) {
     const wall = collideWithWalls(player, track, previous);
     if (wall.impact > 1.5) race.events.push({ type: 'wall', impact: wall.impact, side: wall.side });
     race.progress += track.deltaDistance(previous, wall.road.s);
+    const metres = race.progress - race.bestProgress;
     race.bestProgress = Math.max(race.bestProgress, race.progress);
     race.lateral = wall.road.lateral;
     race.offRoad = Math.abs(race.lateral) > track.halfWidth + 0.3;
@@ -87,10 +118,16 @@ export function createRaceSimulation(track) {
     }
     race.position = 1 + rivals.filter((rival) => rival.finishTime !== null || rival.progress > race.progress).length;
     race.checkpoint = Math.max(race.checkpoint,
-      Math.min(RACE_CONFIG.checkpoints, Math.floor((race.bestProgress / totalDistance) * RACE_CONFIG.checkpoints)));
+      Math.min(CHECKPOINTS, Math.floor((race.bestProgress / totalDistance) * CHECKPOINTS)));
+    if (race.drift) {
+      const event = race.drift.update({ drifting: player.drifting, slipAngle: player.slipAngle, metres, wallImpact: wall.impact }, STEP);
+      if (event) race.events.push(event);
+    }
+    if (race.elapsed >= race.knockoutAt) knockOutLast();
     if (race.progress >= totalDistance) {
       // Crossing the line decides the place; rivals behind it cannot count as ahead.
       race.finished = true;
+      race.drift?.finish();
     }
   }
 
@@ -107,6 +144,6 @@ export function createRaceSimulation(track) {
     race.player.launchLeft = config.launchTime;
   }
 
-  reset();
-  return Object.assign(race, { reset, update, launch });
+  setMode(startMode);
+  return Object.assign(race, { reset, setMode, roster, update, launch });
 }

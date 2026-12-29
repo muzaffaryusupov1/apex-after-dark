@@ -63,3 +63,10 @@ All three are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by
 - `nexia.glb` — ["Daewoo - Nexia\\Cielo"](https://sketchfab.com/3d-models/daewoo-nexiacielo-90006f59fd594d2b95f1469f651491f1) by sMoKi
 - `damas.glb` — ["Daewoo Damas 1"](https://sketchfab.com/3d-models/daewoo-damas-1-bf0bdb9b48e74bed9771c2f25f137f1e) by ItsDiyor
 - `lacetti.glb` — ["Lacetti"](https://sketchfab.com/3d-models/lacetti-d3c32dfa9aea435b838a907394e4f0d2) by uzb_rx7
+
+## Race modes and sounds
+
+- `src/race/RaceModes.js` lists every mode: rivals, laps, rewards and medal limits. The menu, HUD and results read from it.
+- `src/race/DriftScore.js` and `src/race/Ghost.js` hold the drift points and the time trial ghost; `src/progression/Records.js` stores best results.
+- `src/audio/EngineProfiles.js` describes each engine; the sound itself is synthesised.
+- `public/sounds` is built by `sh tools/sounds/build.sh` (needs ffmpeg) from CC0 recordings on Freesound: [tyres](https://freesound.org/people/audible-edge/sounds/71738/) by audible-edge, [crash](https://freesound.org/people/squareal/sounds/237375/) by squareal, [hit](https://freesound.org/people/dslrguide/sounds/321482/) by dslrguide. The originals go to `assets/source-sounds` as `tire-squeal.wav`, `crash-heavy.wav` and `hit-light.wav` (not committed).

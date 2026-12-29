@@ -101,6 +101,33 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .menu-stats dt { color: var(--muted); font-size: 15px; }
 .menu-stats dd { font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Race modes --------------------------------------------------------------- */
+#overlay[data-panel="modePanel"] { background: #0b122099; }
+.mode-panel { width: min(94vw, 940px); text-align: left; }
+.mode-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+#modeList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.panel .mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 158px;
+  padding: 14px 16px;
+  border-left: 4px solid var(--gold);
+  background: #ffffff12;
+  color: var(--text);
+  text-align: left;
+}
+.panel .mode-card:hover { background: #ffffff26; }
+.mode-card strong { font: italic 800 27px/1 var(--display); }
+.mode-card span { margin-top: 6px; color: var(--muted); font-size: 17px; font-weight: 500; line-height: 1.2; }
+.mode-card small { display: flex; justify-content: space-between; width: 100%; margin-top: auto; padding-top: 8px; font-size: 16px; }
+.mode-card small b { color: var(--gold); }
+.mode-card small i { font-style: normal; }
+.panel .mode-card.locked { border-color: #ffffff3d; }
+.mode-card.locked strong { color: var(--muted); }
+#modeStatus { min-height: 24px; margin-top: 10px; color: var(--gold-light); text-align: center; }
+#position.ahead { color: #7fe3a1; }
+
 /* Garage ------------------------------------------------------------------ */
 #overlay[data-panel="garagePanel"] { display: flex; align-items: center; padding-left: max(4vw, var(--safe-left)); background: linear-gradient(90deg, #0b1220b3, #0b122000 60%); }
 .garage-panel { width: min(42vw, 420px); padding: 22px 24px; text-align: left; }
@@ -160,6 +187,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .reward-stats strong { color: var(--gold); }
 .result-stats span, .reward-stats span { color: var(--muted); font-size: 15px; }
 .reward-stats { padding-top: 16px; border-top: 1px solid var(--line); }
+
+#resultsMenu .menu-actions button { flex-basis: 28%; padding-inline: 8px; }
 
 #overlay[data-panel="countdownPanel"], #countdownPanel { background: none; }
 #countdownPanel { text-shadow: 0 2px 14px #000; }
@@ -255,6 +284,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .result-stats, .reward-stats { margin-top: 10px; }
   .reward-stats { padding-top: 10px; }
   .garage-panel { width: 48vw; padding: 10px 16px; }
+  .mode-panel { padding: 10px 16px; }
+  .mode-head { margin-bottom: 8px; }
+  .mode-head h1 { font-size: 28px; }
+  #modeList { gap: 8px; }
+  .panel .mode-card { min-height: 112px; padding: 8px 12px; }
+  .mode-card strong { font-size: 21px; }
+  .mode-card span { margin-top: 3px; font-size: 14px; line-height: 1.15; }
+  .mode-card small { padding-top: 4px; font-size: 14px; }
+  #modeStatus { min-height: 18px; margin-top: 5px; font-size: 14px; line-height: 18px; }
   .garage-panel { max-height: 98dvh; padding-block: 7px; }
   .garage-head { margin-bottom: 2px; }
   .garage-head h1 { font-size: 22px; }
