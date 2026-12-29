@@ -1,15 +1,16 @@
 import { createPlayerCar, updatePlayerCar } from '../vehicle/VehicleFactory.js';
 
-export function createGarageScene(THREE, initialVehicle) {
+export function createGarageScene(THREE, initialVehicle, environment) {
   const scene = new THREE.Scene();
+  scene.environment = environment;
   scene.background = new THREE.Color(0x080d14);
   scene.fog = new THREE.Fog(0x080d14, 18, 55);
 
-  const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
   camera.position.set(7.5, 4.1, 9.5);
   camera.lookAt(0, 1.1, 0);
 
-  const ambient = new THREE.HemisphereLight(0x9eb8d2, 0x121820, 1.5);
+  const ambient = new THREE.HemisphereLight(0x9eb8d2, 0x2a3440, 2.4);
   scene.add(ambient);
 
   const keyLight = new THREE.SpotLight(0xffd6a0, 180, 30, Math.PI / 4, 0.55, 1.4);
@@ -64,16 +65,24 @@ export function createGarageScene(THREE, initialVehicle) {
     scene.add(strip);
   }
 
-  const { car } = createPlayerCar(THREE, scene, initialVehicle);
+  const { car } = createPlayerCar(THREE, scene, initialVehicle, { headlights: false });
   car.position.set(0, 0.2, 0);
-  car.rotation.y = Math.PI * 0.16;
+  car.rotation.y = Math.PI * 0.86;
+
+  // The menu panel covers the left side, so the car is framed in the free space on the right.
+  function resize(width, height) {
+    camera.aspect = width / height;
+    camera.setViewOffset(width, height, -width * 0.2, 0, width, height);
+  }
+  resize(innerWidth, innerHeight);
 
   return {
     scene,
+    resize,
     camera,
     car,
     setVehicle(vehicle) {
-      updatePlayerCar(THREE, car, vehicle);
+      updatePlayerCar(THREE, car, vehicle, { headlights: false });
     },
     update(dt) {
       car.rotation.y += dt * 0.16;

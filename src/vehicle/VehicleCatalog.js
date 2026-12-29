@@ -2,7 +2,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'apex-gt',
     name: 'APEX GT',
-    category: 'STREET COUPE',
+    category: 'KO‘CHA KUPESI',
     modelKey: 'coupe',
     price: 0,
     paintColor: 0xb52e27,
@@ -19,7 +19,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'nightfall-r',
     name: 'NIGHTFALL R',
-    category: 'TRACK SPORT',
+    category: 'TREK SPORT',
     modelKey: 'track',
     price: 2500,
     paintColor: 0x176f9d,
@@ -36,24 +36,24 @@ export const VEHICLE_CATALOG = [
   {
     id: 'vortex-m',
     name: 'VORTEX M',
-    category: 'STREET MUSCLE',
+    category: 'KUCHLI KUPE',
     modelKey: 'muscle',
     price: 3200,
     paintColor: 0xc28a32,
     dimensions: { width: 2.12, length: 4.62, cabinWidth: 1.68 },
-    stats: { speed: 84, acceleration: 92, handling: 68, braking: 78 },
+    stats: { speed: 91, acceleration: 96, handling: 78, braking: 78 },
     handling: {
-      maxForwardSpeed: 218,
-      acceleration: 43,
+      maxForwardSpeed: 232,
+      acceleration: 46,
       steeringAngle: 0.68,
-      grip: 5.0,
+      grip: 5.8,
       braking: 116
     }
   },
   {
     id: 'bmw-m5',
     name: 'BMW M5',
-    category: 'PERFORMANCE SEDAN',
+    category: 'SPORT SEDAN',
     modelKey: 'sedan',
     price: 4800,
     paintColor: 0x20252b,

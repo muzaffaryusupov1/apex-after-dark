@@ -1,3 +1,5 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
 function disposeCar(car) {
   car.traverse((object) => {
     if (!object.isMesh && !object.isLight) return;
@@ -8,7 +10,7 @@ function disposeCar(car) {
   car.clear();
 }
 
-export function updatePlayerCar(THREE, car, vehicle = {}) {
+export function updatePlayerCar(THREE, car, vehicle = {}, { headlights = true } = {}) {
   disposeCar(car);
 
   const paint = new THREE.MeshStandardMaterial({
@@ -17,7 +19,7 @@ export function updatePlayerCar(THREE, car, vehicle = {}) {
     roughness: 0.27
   });
   const glass = new THREE.MeshStandardMaterial({
-    color: 0x101e2a, metalness: 0.35, roughness: 0.18
+    color: 0x101e2a, metalness: 0.6, roughness: 0.08
   });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x080a0c, roughness: 0.94 });
   const rim = new THREE.MeshStandardMaterial({ color: 0xaab5bd, metalness: 0.88, roughness: 0.22 });
@@ -130,10 +132,11 @@ export function updatePlayerCar(THREE, car, vehicle = {}) {
   }
 
   for (const x of [-width * .36, width * .36]) {
-    addBox(.42, .14, .055, headlamp, x, .82, frontZ - .055);
+    addBox(.42, .12, .055, headlamp, x, .6, frontZ - .055);
     addBox(.46, .13, .055, taillamp, x, .78, length / 2 + .035);
-    const headlight = new THREE.SpotLight(0xe6f2ff, 78, 44, 0.32, 0.55, 1.2);
-    headlight.position.set(x, .78, frontZ);
+    if (!headlights) continue;
+    const headlight = new THREE.SpotLight(0xe6f2ff, 110, 60, 0.34, 0.6, 1.2);
+    headlight.position.set(x, .62, frontZ);
     headlight.target.position.set(x * .8, .2, -28);
     car.add(headlight, headlight.target);
   }
@@ -167,38 +170,76 @@ export function updatePlayerCar(THREE, car, vehicle = {}) {
     addBox(width * .86, .08, .18, paint, 0, .78, -length * .28);
   }
 
+  mergeByMaterial(THREE, car);
+
+  // pivot steers, spin rolls. Spokes make the rotation visible.
   const wheels = [];
-  const wheelX = width / 2 + .015;
+  const wheelX = width / 2 - .1;
   const wheelZ = length * .32;
   for (const x of [-wheelX, wheelX]) {
     for (const z of [-wheelZ, wheelZ]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .3, 24), rubber);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, .43, z);
-      wheel.castShadow = true;
-      car.add(wheel);
+      const pivot = new THREE.Group();
+      const spin = new THREE.Group();
+      pivot.position.set(x, .43, z);
+      pivot.add(spin);
+      car.add(pivot);
 
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.255, .255, .315, 16), rim);
-      hub.rotation.z = Math.PI / 2;
-      hub.position.copy(wheel.position);
-      car.add(hub);
-
-      const center = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .32, 12), dark);
-      center.rotation.z = Math.PI / 2;
-      center.position.copy(wheel.position);
-      car.add(center);
-      wheels.push(wheel);
+      const addPart = (geometry, material) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = material === rubber;
+        spin.add(mesh);
+        return mesh;
+      };
+      addPart(new THREE.CylinderGeometry(.43, .43, .3, 24).rotateZ(Math.PI / 2), rubber);
+      addPart(new THREE.CylinderGeometry(.3, .3, .306, 20).rotateZ(Math.PI / 2), dark);
+      for (let spoke = 0; spoke < 5; spoke++) {
+        addPart(new THREE.BoxGeometry(.32, .27, .06).translate(0, .14, 0).rotateX((spoke / 5) * Math.PI * 2), rim);
+      }
+      addPart(new THREE.CylinderGeometry(.07, .07, .33, 12).rotateZ(Math.PI / 2), chrome);
+      mergeByMaterial(THREE, spin);
+      wheels.push({ pivot, spin, front: z < 0 });
     }
   }
 
   car.userData.vehicleId = vehicle.id || 'apex-gt';
+  car.userData.taillamp = taillamp;
   return wheels;
 }
 
-export function createPlayerCar(THREE, scene, vehicle) {
+// Joins a group's direct child meshes into one mesh per material to cut draw calls.
+function mergeByMaterial(THREE, group) {
+  const byMaterial = new Map();
+  for (const mesh of group.children.filter((child) => child.isMesh)) {
+    mesh.updateMatrix();
+    const geometry = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(mesh.matrix);
+    if (!byMaterial.has(mesh.material)) byMaterial.set(mesh.material, []);
+    byMaterial.get(mesh.material).push(geometry);
+    mesh.geometry.dispose();
+    group.remove(mesh);
+  }
+  for (const [material, geometries] of byMaterial) {
+    const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
+    geometries.forEach((geometry) => geometry.dispose());
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+
+export function animateWheels(wheels, speedMs, steer, dt) {
+  for (const { pivot, spin, front } of wheels) {
+    spin.rotation.x -= (speedMs / 0.43) * dt;
+    if (front) pivot.rotation.y = -steer * 0.42;
+  }
+}
+
+export function setBrakeLights(car, on) {
+  car.userData.taillamp?.color.setHex(on ? 0xff3a30 : 0x8a1010);
+}
+
+export function createPlayerCar(THREE, scene, vehicle, options) {
   const car = new THREE.Group();
   scene.add(car);
-  car.position.set(0, 0, 3.3);
-  const wheels = updatePlayerCar(THREE, car, vehicle);
+  const wheels = updatePlayerCar(THREE, car, vehicle, options);
   return { car, wheels };
 }

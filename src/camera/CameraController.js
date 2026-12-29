@@ -1,31 +1,52 @@
-export function createCameraController({ THREE, camera, car }) {
-  function update({ dt, mode, speed, steerAngle }) {
-    const speedAbs = Math.abs(speed);
-    const targetFov = mode === 'cockpit' ? 68 : 65 + Math.min(speedAbs / 270, 1) * 5;
-    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 4, dt);
-    camera.updateProjectionMatrix();
+export function createCameraController({ THREE, camera }) {
+  const { damp } = THREE.MathUtils;
+  const lookAt = new THREE.Vector3();
+  let heading = 0;
+  let distance = 7;
+  let shake = 0;
+  let roll = 0;
+
+  function update({ dt, mode, state }) {
+    const speed = Math.abs(state.speed);
+    const boosting = state.boosting ? 1 : 0;
+    camera.fov = damp(camera.fov, (mode === 'cockpit' ? 70 : 62) + Math.min(speed / 270, 1) * 12 + boosting * 5, 4, dt);
+
+    // Looking partly along the direction of travel makes drifts readable.
+    const travel = state.heading - THREE.MathUtils.clamp(state.slipAngle, -0.7, 0.7) * 0.55;
+    heading = damp(heading, travel, 6, dt);
+    shake = Math.max(0, shake - dt * 2.2);
+    const jitter = shake * shake * 0.5 + (speed > 190 ? 0.012 : 0);
+    const dx = (Math.random() - 0.5) * jitter;
+    const dy = (Math.random() - 0.5) * jitter;
 
     if (mode === 'cockpit') {
-      const cockpitPosition = car.localToWorld(new THREE.Vector3(0, 1.52, -1.18));
-      const cockpitLookAt = car.localToWorld(new THREE.Vector3(0, 1.48, -32));
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, cockpitPosition.x, 12, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, cockpitPosition.y, 12, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, cockpitPosition.z, 12, dt);
-      camera.lookAt(cockpitLookAt);
-      return;
+      const sin = Math.sin(state.heading);
+      const cos = Math.cos(state.heading);
+      camera.position.set(state.x - sin * 0.75 + dx, 1.5 + dy, state.z - cos * 0.75);
+      lookAt.set(state.x - sin * 30, 1.1, state.z - cos * 30);
+    } else {
+      distance = damp(distance, 6.6 + Math.min(speed / 270, 1) * 1.5 + boosting * 0.6, 3, dt);
+      const sin = Math.sin(heading);
+      const cos = Math.cos(heading);
+      camera.position.set(state.x + sin * distance + dx, 2.75 + dy, state.z + cos * distance);
+      lookAt.set(state.x - sin * 7, 1.0, state.z - cos * 7);
     }
-
-    const chasePosition = new THREE.Vector3(
-      car.position.x * 0.42 + steerAngle * 0.9,
-      5.15 + speedAbs * 0.0025,
-      11 + speedAbs * 0.006
-    );
-    const chaseLookAt = new THREE.Vector3(car.position.x * 0.55, 0.8, -8);
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, chasePosition.x, 2.4, dt);
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, chasePosition.y, 2, dt);
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, chasePosition.z, 2, dt);
-    camera.lookAt(chaseLookAt);
+    camera.lookAt(lookAt);
+    roll = damp(roll, state.yawRate * Math.min(speed / 270, 1) * 0.045, 5, dt);
+    camera.rotateZ(roll);
+    camera.updateProjectionMatrix();
   }
 
-  return { update };
+  return {
+    update,
+    snap(state) {
+      heading = state.heading;
+      distance = 6.6;
+      shake = 0;
+      roll = 0;
+    },
+    addShake(amount) {
+      shake = Math.min(1, Math.max(shake, amount));
+    }
+  };
 }

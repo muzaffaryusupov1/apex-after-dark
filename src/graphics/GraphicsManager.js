@@ -1,7 +1,7 @@
 const QUALITY_PRESETS = {
-  low: { pixelRatio: 1, shadows: false, shadowMapSize: 256 },
-  medium: { pixelRatio: 1.35, shadows: true, shadowMapSize: 512 },
-  high: { pixelRatio: 1.8, shadows: true, shadowMapSize: 1024 }
+  low: { pixelRatio: 1, shadows: false, shadowMapSize: 512 },
+  medium: { pixelRatio: 1.35, shadows: true, shadowMapSize: 1024 },
+  high: { pixelRatio: 2, shadows: true, shadowMapSize: 2048 }
 };
 
 export function createGraphicsManager({ renderer, shadowLight }) {
@@ -10,22 +10,16 @@ export function createGraphicsManager({ renderer, shadowLight }) {
   function setQuality(nextQuality) {
     quality = Object.hasOwn(QUALITY_PRESETS, nextQuality) ? nextQuality : 'medium';
     const preset = QUALITY_PRESETS[quality];
-    const deviceRatio = window.devicePixelRatio || 1;
-
-    renderer.setPixelRatio(Math.min(deviceRatio, preset.pixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = preset.shadows;
 
-    if (shadowLight?.shadow) {
-      shadowLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
-      shadowLight.shadow.needsUpdate = true;
-    }
-
+    // Toggling the light (not the renderer) lets three.js rebuild affected shaders itself.
+    shadowLight.castShadow = preset.shadows;
+    shadowLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+    shadowLight.shadow.map?.dispose();
+    shadowLight.shadow.map = null;
     return quality;
   }
 
-  return {
-    setQuality,
-    getQuality: () => quality
-  };
+  return { setQuality, getQuality: () => quality };
 }

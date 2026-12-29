@@ -1,100 +1,119 @@
 import * as THREE from 'three';
 import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
-import { updateVehiclePhysics } from './vehicle/VehicleController.js';
-import { createPlayerCar, updatePlayerCar } from './vehicle/VehicleFactory.js';
+import { animateWheels, createPlayerCar, setBrakeLights, updatePlayerCar } from './vehicle/VehicleFactory.js';
 import { VEHICLE_CATALOG, getVehicleById } from './vehicle/VehicleCatalog.js';
+import { createTrack } from './world/Track.js';
+import { TASHKENT_TRACK } from './world/tracks/tashkent.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
-import { createRivalFleet, createFinishGate, updateRivalFleet, getRacePosition } from './race/RaceManager.js';
-import { createUIManager } from './ui/UIManager.js';
+import { RACE_CONFIG, createRaceSimulation } from './race/RaceSimulation.js';
+import { createRivalFleet } from './race/RivalFleet.js';
+import { createParticles } from './effects/Particles.js';
+import { createUIManager, formatMoney, formatTime } from './ui/UIManager.js';
+import { createMinimap } from './ui/Minimap.js';
 import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
 import { createAudioManager } from './audio/AudioManager.js';
 import { createGraphicsManager } from './graphics/GraphicsManager.js';
 import { createMobileDisplay } from './mobile/MobileDisplay.js';
-const { scene, camera, renderer, segments, shadowLight } = createWorld(THREE);
-const graphics = createGraphicsManager({ renderer, shadowLight });
-const savedGraphicsQuality = localStorage.getItem('apexGraphicsQuality') || 'medium';
-const initialGraphicsQuality = graphics.setQuality(savedGraphicsQuality);
+
+const track = createTrack(TASHKENT_TRACK);
+const world = createWorld(THREE, track);
+const { scene, camera, renderer } = world;
+const graphics = createGraphicsManager({ renderer, shadowLight: world.shadowLight });
 const economy = createEconomyManager(VEHICLE_CATALOG);
 const audio = createAudioManager();
-const storedVolume = Number(localStorage.getItem('apexMasterVolume') ?? 55);
-const initialVolume = Number.isFinite(storedVolume) ? Math.min(100, Math.max(0, storedVolume)) : 55;
-audio.setVolume(initialVolume / 100);
+const ui = createUIManager();
+const { get, setText } = ui;
+
 let selectedVehicle = getVehicleById(economy.getState().selectedVehicleId);
-let previewVehicleIndex = VEHICLE_CATALOG.findIndex((vehicle) => vehicle.id === selectedVehicle.id);
-let activeVehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
+let previewVehicleIndex = 0;
+let vehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
 const playerCar = createPlayerCar(THREE, scene, selectedVehicle);
-const car = playerCar.car;
-let wheels = playerCar.wheels;
-const garage = createGarageScene(THREE, selectedVehicle);
-const bots = createRivalFleet(THREE, scene);
-const finishGate = createFinishGate(THREE, scene);
-let cameraMode='chase';
-let defaultCameraMode='chase';
-const RACE_CONFIG={distanceKm:3,checkpointKm:.5,botCount:3};
-let racePosition=1;
-let lastCheckpoint=0;
-let gameState='menu';
-let countdownRemaining=0;
-let lastCountdownCue=3;
-function updateCameraLabels(){
-  ui.updateCameraLabels(cameraMode);
-}
 
-// Vehicle tuning: centralized values make future handling iterations easier.
+const { car } = playerCar;
+let { wheels } = playerCar;
 
-let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
-let steerAngle=0,boost=100,handbrake=false,last=performance.now();
-let lastHudUpdate=0;
+const race = createRaceSimulation(track);
+const rivalFleet = createRivalFleet(THREE, scene, race.rivals);
+const garage = createGarageScene(THREE, selectedVehicle, world.environment);
+const cameraController = createCameraController({ THREE, camera });
+const particles = createParticles(THREE, scene);
+const minimap = createMinimap(get('minimap'), track);
+
+const BEST_TIME_KEY = 'apexBestTime:' + track.id;
+let gameState = 'menu';
+let cameraMode = 'chase';
+let defaultCameraMode = 'chase';
+let settingsReturnState = 'menu';
+let pausedFromState = 'playing';
+let countdownEndsAt = 0;
+let countdownLeft = 0;
+let lastCountdownCue = 3;
+let last = performance.now();
+let lastHudUpdate = 0;
+let lastImpactAt = 0;
 let mobileDisplay = null;
 
-const ui = createUIManager();
-const setOverlayPanel = ui.setOverlayPanel;
-function updateCameraSetting(){
-  ui.updateCameraSetting(defaultCameraMode);
-}
-const cameraController = createCameraController({ THREE, camera, car });
+const updateCameraLabels = () => ui.updateCameraLabels(cameraMode, defaultCameraMode);
 
-function showMainMenu(){
-  gameState='menu';running=false;setOverlayPanel('mainMenu');
-  document.getElementById('start').textContent='START DRIVE';
-  updateCameraLabels();updateCameraSetting();
+function resetRace() {
+  race.reset();
+  particles.clear();
+  cameraController.snap(race.player);
 }
-function updateGaragePreview(){
+
+function showMainMenu() {
+  gameState = 'menu';
+  ui.setOverlayPanel('mainMenu');
+  updateCameraLabels();
+}
+
+function returnToMenu() {
+  resetRace();
+  showMainMenu();
+}
+
+// --- Garage -----------------------------------------------------------------
+
+function updateGaragePreview() {
   const vehicle = VEHICLE_CATALOG[previewVehicleIndex];
+  const owned = economy.isOwned(vehicle.id);
+  const selected = vehicle.id === selectedVehicle.id;
   garage.setVehicle(vehicle);
-  document.getElementById('garageCategory').textContent = vehicle.category;
-  document.getElementById('garageVehicleName').textContent = vehicle.name;
-  document.getElementById('garageVehicleCount').textContent =
-    String(previewVehicleIndex + 1).padStart(2, '0') + ' / ' + String(VEHICLE_CATALOG.length).padStart(2, '0');
-  document.getElementById('statSpeed').style.width = vehicle.stats.speed + '%';
-  document.getElementById('statAcceleration').style.width = vehicle.stats.acceleration + '%';
-  document.getElementById('statHandling').style.width = vehicle.stats.handling + '%';
-  document.getElementById('statBraking').style.width = vehicle.stats.braking + '%';
-  const isOwned = economy.isOwned(vehicle.id);
-  const isSelected = vehicle.id === selectedVehicle.id;
-  const button = document.getElementById('garageSelect');
-  button.disabled = isSelected;
-  button.textContent = isSelected ? 'SELECTED' : (isOwned ? 'SELECT VEHICLE' : 'BUY $' + vehicle.price.toLocaleString('en-US'));
-  document.getElementById('garageVehiclePrice').textContent = isOwned ? (isSelected ? 'IN YOUR GARAGE · ACTIVE CAR' : 'OWNED · READY TO SELECT') : 'PRICE · $' + vehicle.price.toLocaleString('en-US');
-  document.getElementById('garageSelectedStatus').textContent = isSelected ? 'CURRENTLY SELECTED' : (isOwned ? 'OWNED VEHICLE' : 'LOCKED · PURCHASE TO UNLOCK');
-  document.getElementById('garageCredits').textContent = '$' + economy.getState().credits.toLocaleString('en-US');
+  setText('garageCategory', vehicle.category);
+  setText('garageVehicleName', vehicle.name);
+  setText('garageVehicleCount', (previewVehicleIndex + 1) + ' / ' + VEHICLE_CATALOG.length);
+  get('statSpeed').style.width = vehicle.stats.speed + '%';
+  get('statAcceleration').style.width = vehicle.stats.acceleration + '%';
+  get('statHandling').style.width = vehicle.stats.handling + '%';
+  get('statBraking').style.width = vehicle.stats.braking + '%';
+  get('garageSelect').disabled = selected;
+  setText('garageSelect', selected ? 'TANLANGAN' : owned ? 'TANLASH' : 'SOTIB OLISH');
+  setText('garageVehiclePrice', owned ? 'SIZNIKI' : 'NARXI: ' + formatMoney(vehicle.price));
+  setText('garageSelectedStatus', '');
+  setText('garageCredits', formatMoney(economy.getState().credits));
 }
-function openGarage(){
-  gameState='garage';
-  running=false;
-  previewVehicleIndex = Math.max(0, VEHICLE_CATALOG.findIndex((vehicle) => vehicle.id === selectedVehicle.id));
+
+function openGarage() {
+  gameState = 'garage';
+  previewVehicleIndex = Math.max(0, VEHICLE_CATALOG.indexOf(selectedVehicle));
   updateGaragePreview();
-  setOverlayPanel('garagePanel');
+  ui.setOverlayPanel('garagePanel');
 }
-function selectGarageVehicle(){
+
+function browseGarage(step) {
+  previewVehicleIndex = (previewVehicleIndex + step + VEHICLE_CATALOG.length) % VEHICLE_CATALOG.length;
+  updateGaragePreview();
+}
+
+function selectGarageVehicle() {
   const vehicle = VEHICLE_CATALOG[previewVehicleIndex];
   if (!economy.isOwned(vehicle.id)) {
-    const purchase = economy.purchase(vehicle.id);
-    if (!purchase.success) {
-      document.getElementById('garageSelectedStatus').textContent = 'NOT ENOUGH CREDITS · NEED $' + vehicle.price.toLocaleString('en-US');
+    if (!economy.purchase(vehicle.id).success) {
+      const missing = vehicle.price - economy.getState().credits;
+      setText('garageSelectedStatus', 'PUL YETMAYDI · YANA ' + formatMoney(missing) + ' KERAK');
       return;
     }
   } else {
@@ -102,131 +121,153 @@ function selectGarageVehicle(){
   }
   selectedVehicle = vehicle;
   wheels = updatePlayerCar(THREE, car, selectedVehicle);
-  activeVehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
+  vehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
   updateGaragePreview();
 }
-function closeSettings(){
-  if(gameState!=='settings')return;
-  if(settingsReturnState==='paused'){gameState='paused';setOverlayPanel('pauseMenu');}
-  else showMainMenu();
-}
-let settingsReturnState='menu';
-function openSettings(){
-  settingsReturnState=gameState==='paused'?'paused':'menu';
-  gameState='settings';setOverlayPanel('settingsMenu');updateCameraSetting();
-}
-function startCountdown(restart=false){
+
+// --- Race flow --------------------------------------------------------------
+
+function startRace() {
   audio.unlock();
   mobileDisplay?.enterImmersiveMode();
-  if(restart){
-    speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
-    racePosition=1;lastCheckpoint=0;
-    bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
-    document.getElementById('raceProgress').style.opacity='1';
-    ui.setRaceProgress(0);
-    document.getElementById('checkpointStatus').style.opacity='1';
-    document.getElementById('checkpointStatus').textContent='CHECKPOINT 0 / 6';
-    finishGate.visible=false;
-    car.position.set(0,0,3.3);car.rotation.set(0,0,0);
-  }
-  cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
-  gameState='countdown';running=false;countdownRemaining=3.0;countdownEndsAt=performance.now()+3000;lastCountdownCue=3;
-  audio.playCountdown(3);
-  document.getElementById('countdown').textContent='3';
-  setOverlayPanel('countdownPanel');last=performance.now();
+  resetRace();
+  cameraMode = defaultCameraMode;
+  updateCameraLabels();
+  beginCountdown(3);
 }
-let pausedFromState='playing';
-let pausedCountdownRemaining=0;
-let countdownEndsAt=0;
-function pauseGame(){
-  if(gameState!=='playing' && gameState!=='countdown')return;
-  pausedFromState=gameState;
-  if(gameState==='countdown') pausedCountdownRemaining=Math.max(0,(countdownEndsAt-performance.now())/1000);
-  gameState='paused';running=false;setOverlayPanel('pauseMenu');
-}
-function resumeGame(){
-  if(gameState!=='paused')return;
-  gameState=pausedFromState;
-  running=gameState==='playing';
-  if(gameState==='countdown'){
-    countdownEndsAt=performance.now()+pausedCountdownRemaining*1000;
-    countdownRemaining=pausedCountdownRemaining;
-    lastCountdownCue=Math.ceil(countdownRemaining);
-    document.getElementById('countdown').textContent=String(Math.max(1,lastCountdownCue));
-    if(lastCountdownCue>0) audio.playCountdown(lastCountdownCue);
-  }
-  document.getElementById('overlay').style.display='none';
-  last=performance.now();
-}
-function reset(){
-  showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
-  racePosition=1;lastCheckpoint=0;bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
-  finishGate.visible=false;
-  ui.setRaceProgress(0);
-  document.getElementById('raceProgress').style.opacity='0';document.getElementById('checkpointStatus').style.opacity='0';
-  car.position.set(0,0,3.3);car.rotation.set(0,0,0);
-}
-function finishRace(){
-  gameState='results';running=false;
-  audio.playFinish();
-  const placeSuffix=racePosition===1?'ST':racePosition===2?'ND':racePosition===3?'RD':'TH';
-  document.getElementById('resultTitle').textContent=racePosition===1?'YOU WIN':racePosition===2?'2ND PLACE':racePosition===3?'3RD PLACE':'RACE COMPLETE';
-  document.getElementById('resultMessage').textContent=racePosition===1?'Clean run. You own the night.':'The race is over. Tune your line and take another shot.';
-  document.getElementById('resultPosition').textContent=racePosition+' / 4';
-  document.getElementById('resultTime').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
-  const reward = economy.awardRaceReward(racePosition);
-  document.getElementById('resultReward').textContent = '+$' + reward.amount.toLocaleString('en-US');
-  document.getElementById('resultBalance').textContent = '$' + reward.state.credits.toLocaleString('en-US');
-  setOverlayPanel('resultsMenu');
-}
-document.getElementById('raceAgain').onclick=()=>startCountdown(true);
-document.getElementById('garageButton').onclick=openGarage;
-document.getElementById('garageBack').onclick=showMainMenu;
-document.getElementById('garagePrevious').onclick=()=>{
-  previewVehicleIndex=(previewVehicleIndex-1+VEHICLE_CATALOG.length)%VEHICLE_CATALOG.length;
-  updateGaragePreview();
-};
-document.getElementById('garageNext').onclick=()=>{
-  previewVehicleIndex=(previewVehicleIndex+1)%VEHICLE_CATALOG.length;
-  updateGaragePreview();
-};
-document.getElementById('garageSelect').onclick=selectGarageVehicle;
-document.getElementById('resultsMenuButton').onclick=reset;
-document.getElementById('start').onclick=()=>startCountdown(true);
-document.getElementById('resume').onclick=resumeGame;
-document.getElementById('restart').onclick=()=>startCountdown(true);
-document.getElementById('mainMenuButton').onclick=reset;
-document.getElementById('openSettings').onclick=openSettings;
-document.getElementById('pauseSettings').onclick=openSettings;
-document.getElementById('settingsBack').onclick=closeSettings;
-const graphicsQualityInput = document.getElementById('graphicsQuality');
-graphicsQualityInput.value = initialGraphicsQuality;
-graphicsQualityInput.addEventListener('change', () => {
-  const quality = graphics.setQuality(graphicsQualityInput.value);
-  graphicsQualityInput.value = quality;
-  localStorage.setItem('apexGraphicsQuality', quality);
-});
-document.getElementById('cameraSetting').onclick=()=>{
-  defaultCameraMode=defaultCameraMode==='chase'?'cockpit':'chase';
-  cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
-};
 
-const masterVolumeInput=document.getElementById('masterVolume');
-const masterVolumeValue=document.getElementById('masterVolumeValue');
-masterVolumeInput.value=String(initialVolume);
-masterVolumeValue.textContent=initialVolume+'%';
-masterVolumeInput.addEventListener('input',()=>{
-  const value=Number(masterVolumeInput.value);
-  audio.setVolume(value/100);
-  masterVolumeValue.textContent=value+'%';
-  localStorage.setItem('apexMasterVolume',String(value));
+function beginCountdown(seconds) {
+  gameState = 'countdown';
+  countdownEndsAt = performance.now() + seconds * 1000;
+  lastCountdownCue = Math.ceil(seconds);
+  setText('countdown', String(lastCountdownCue));
+  audio.playCountdown(lastCountdownCue);
+  ui.setOverlayPanel('countdownPanel');
+}
+
+function updateCountdown(now) {
+  const count = Math.ceil((countdownEndsAt - now) / 1000);
+  if (count === lastCountdownCue) return;
+  lastCountdownCue = count;
+  if (count > 0) {
+    audio.playCountdown(count);
+    setText('countdown', String(count));
+  } else {
+    audio.playGo();
+    gameState = 'playing';
+    ui.hideOverlay();
+  }
+}
+
+function pauseGame() {
+  if (gameState !== 'playing' && gameState !== 'countdown') return;
+  pausedFromState = gameState;
+  countdownLeft = Math.max(0.05, (countdownEndsAt - performance.now()) / 1000);
+  gameState = 'paused';
+  ui.setOverlayPanel('pauseMenu');
+}
+
+function resumeGame() {
+  if (gameState !== 'paused') return;
+  if (pausedFromState === 'countdown') {
+    beginCountdown(countdownLeft);
+  } else {
+    gameState = 'playing';
+    ui.hideOverlay();
+  }
+}
+
+function finishRace() {
+  gameState = 'results';
+  audio.playFinish();
+  const won = race.position === 1;
+  const storedBest = Number(localStorage.getItem(BEST_TIME_KEY)) || Infinity;
+  const isRecord = race.elapsed < storedBest;
+  if (isRecord) localStorage.setItem(BEST_TIME_KEY, String(race.elapsed));
+  const reward = economy.awardRaceReward(race.position);
+  setText('resultTitle', won ? 'G‘ALABA!' : race.position + '-O‘RIN');
+  setText('resultMessage', won ? 'Zo‘r haydadingiz! Bu ko‘chalar sizniki.' : 'Yaxshi poyga bo‘ldi. Yana bir urinib ko‘ring!');
+  setText('resultPosition', race.position + ' / ' + (race.rivals.length + 1));
+  setText('resultTime', formatTime(race.elapsed));
+  setText('resultBest', isRecord ? 'YANGI REKORD!' : formatTime(storedBest));
+  setText('resultReward', '+' + formatMoney(reward.amount));
+  setText('resultBalance', formatMoney(reward.state.credits));
+  ui.setOverlayPanel('resultsMenu');
+}
+
+// --- Settings ---------------------------------------------------------------
+
+function openSettings() {
+  settingsReturnState = gameState === 'paused' ? 'paused' : 'menu';
+  gameState = 'settings';
+  ui.setOverlayPanel('settingsMenu');
+  updateCameraLabels();
+}
+
+function closeSettings() {
+  if (gameState !== 'settings') return;
+  if (settingsReturnState === 'paused') {
+    gameState = 'paused';
+    ui.setOverlayPanel('pauseMenu');
+  } else showMainMenu();
+}
+
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
+const qualityInput = get('graphicsQuality');
+qualityInput.value = graphics.setQuality(localStorage.getItem('apexGraphicsQuality') || (coarsePointer ? 'low' : 'medium'));
+qualityInput.addEventListener('change', () => {
+  localStorage.setItem('apexGraphicsQuality', graphics.setQuality(qualityInput.value));
 });
-document.addEventListener('pointerdown',()=>audio.unlock(),{once:true});
-document.addEventListener('click',(event)=>{
-  if(event.target.closest?.('button')) audio.playUI();
+
+const volumeInput = get('masterVolume');
+const storedVolume = Number(localStorage.getItem('apexMasterVolume') ?? 55);
+volumeInput.value = String(Number.isFinite(storedVolume) ? storedVolume : 55);
+function applyVolume() {
+  audio.setVolume(Number(volumeInput.value) / 100);
+  setText('masterVolumeValue', volumeInput.value + '%');
+}
+applyVolume();
+volumeInput.addEventListener('input', () => {
+  applyVolume();
+  localStorage.setItem('apexMasterVolume', volumeInput.value);
 });
-function curveAt(d){return Math.sin(d*.0009)*4.8+Math.sin(d*.00033)*2.3}
-const clamp=THREE.MathUtils.clamp;
+
+// --- Controls ---------------------------------------------------------------
+
+const clickActions = {
+  start: startRace,
+  raceAgain: startRace,
+  restart: startRace,
+  resume: resumeGame,
+  mainMenuButton: returnToMenu,
+  resultsMenuButton: returnToMenu,
+  garageButton: openGarage,
+  garageBack: showMainMenu,
+  garagePrevious: () => browseGarage(-1),
+  garageNext: () => browseGarage(1),
+  garageSelect: selectGarageVehicle,
+  openSettings,
+  pauseSettings: openSettings,
+  settingsBack: closeSettings,
+  pauseButton: pauseGame,
+  cameraSetting: () => {
+    defaultCameraMode = defaultCameraMode === 'chase' ? 'cockpit' : 'chase';
+    cameraMode = defaultCameraMode;
+    updateCameraLabels();
+  }
+};
+for (const [id, action] of Object.entries(clickActions)) {
+  get(id).addEventListener('click', (event) => {
+    // Without blur, Space (handbrake) would press the last clicked button again.
+    event.currentTarget.blur();
+    action();
+  });
+}
+document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+document.addEventListener('click', (event) => {
+  if (event.target.closest?.('button')) audio.playUI();
+});
+
 const input = createInputManager({
   onFocusLost: pauseGame,
   onPause: () => {
@@ -236,146 +277,122 @@ const input = createInputManager({
     else if (gameState === 'garage') showMainMenu();
   },
   onRestart: () => {
-    if (gameState === 'playing' || gameState === 'paused' || gameState === 'countdown') startCountdown(true);
+    if (['playing', 'paused', 'countdown'].includes(gameState)) startRace();
   },
   onCameraToggle: () => {
     cameraMode = cameraMode === 'chase' ? 'cockpit' : 'chase';
     if (gameState === 'menu') defaultCameraMode = cameraMode;
     updateCameraLabels();
-    updateCameraSetting();
   },
-  leftButton: document.getElementById('left'),
-  rightButton: document.getElementById('right'),
-  throttleButton: document.getElementById('throttle'),
-  brakeButton: document.getElementById('brake'),
-  boostButton: document.getElementById('boost'),
-  handbrakeButton: document.getElementById('handbrake')
+  leftButton: get('left'),
+  rightButton: get('right'),
+  throttleButton: get('throttle'),
+  brakeButton: get('brake'),
+  boostButton: get('boost'),
+  handbrakeButton: get('handbrake')
 });
 
-function animate(now){
-  requestAnimationFrame(animate);
-  const dt=Math.min((now-last)/1000,.035);last=now;
-  const shouldUpdateHud = now - lastHudUpdate >= 100;
-  if (shouldUpdateHud) lastHudUpdate = now;
-  const throttle=input.getThrottle(), brake=input.getBrake();
-  handbrake=input.getHandbrake();
-  const boosting=input.getBoosting(boost,speed);
-  if(gameState==='countdown'){
-    countdownRemaining=Math.max(0,(countdownEndsAt-now)/1000);
-    const count=Math.ceil(countdownRemaining);
-    if(count!==lastCountdownCue){
-      lastCountdownCue=count;
-      if(count>0) audio.playCountdown(count);
-      else audio.playGo();
-    }
-    document.getElementById('countdown').textContent=count>0?String(count):'GO!';
-    if(countdownRemaining<=0){
-      gameState='playing';running=true;document.getElementById('overlay').style.display='none';
-      last=now;
-    }
+// --- Frame ------------------------------------------------------------------
+
+function handleImpacts(now) {
+  const { player } = race;
+  for (const event of race.events) {
+    if (now - lastImpactAt < 120) continue;
+    lastImpactAt = now;
+    const strength = Math.min(1, event.impact / 14);
+    cameraController.addShake(0.25 + strength * 0.75);
+    audio.playImpact(strength);
+    const side = event.type === 'wall' ? event.side : 0;
+    particles.sparks(player.x + Math.cos(player.heading) * side, player.z - Math.sin(player.heading) * side,
+      player.vx, player.vz, 5 + Math.round(strength * 14));
   }
-  if(running && gameState==='playing'){
-    elapsed+=dt;
+  race.events.length = 0;
+}
 
-    const steerInput=input.getSteerInput();
-    const vehicleState=updateVehiclePhysics({
-      dt,
-      throttle,
-      brake,
-      boosting,
-      handbrake,
-      steerInput,
-      speed,
-      boost,
-      steerAngle,
-      lateralVelocity,
-      offset,
-      config:activeVehicleConfig,
-      THREE
-    });
-    ({speed,boost,steerAngle,lateralVelocity,offset}=vehicleState);
-    const direction=speed<0?-1:1;
+function updatePlayerVisuals(dt, controls) {
+  const { player } = race;
+  car.position.set(player.x, 0, player.z);
+  car.rotation.y = player.heading;
+  // Body roll and pitch are visual only.
+  const rollTarget = THREE.MathUtils.clamp(-player.yawRate * Math.abs(player.speed) * 0.0004, -0.06, 0.06);
+  const pitchTarget = controls.brake && player.speed > 10 ? -0.022 : controls.throttle && player.speed < 150 ? 0.014 : 0;
+  car.rotation.z = THREE.MathUtils.damp(car.rotation.z, rollTarget, 7, dt);
+  car.rotation.x = THREE.MathUtils.damp(car.rotation.x, pitchTarget, 6, dt);
+  animateWheels(wheels, controls.handbrake ? 0 : player.speed / 3.6, player.steer, dt);
+  setBrakeLights(car, controls.brake || controls.handbrake);
 
-    const bend=curveAt(distance*1000);
-    const roadCenter=bend*.18;
-    car.position.x=offset-roadCenter;
-    car.position.z=3.3;
-    const slip=clamp(lateralVelocity*.025,-.24,.24);
-    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-slip-steerInput*.016*direction,4.8,dt);
-    car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steerAngle*.34*direction,4.5,dt);
-    car.rotation.x=THREE.MathUtils.damp(car.rotation.x,Math.abs(steerInput)*-.012,3,dt);
-
-    distance+=Math.max(0,speed)*dt/3600;
-    for(let i=0;i<segments.length;i++){
-      const d=((i*5-(distance*1000)%500)+500)%500;
-      segments[i].position.z=3.3-d;
-      segments[i].position.x=curveAt(distance*1000+d)*.18;
+  if (player.drifting) {
+    const strength = Math.min(1, Math.abs(player.slipAngle) * 1.8);
+    for (const side of [-0.85, 0.85]) {
+      particles.smoke(
+        player.x + Math.sin(player.heading) * 1.4 + Math.cos(player.heading) * side,
+        player.z + Math.cos(player.heading) * 1.4 - Math.sin(player.heading) * side, strength);
     }
-    const offRoad=Math.abs(offset)>4.05;
-    if(offRoad){
-      const slowdown=activeVehicleConfig.offRoadDrag*dt;
-      speed=speed>0?Math.max(0,speed-slowdown):Math.min(0,speed+slowdown);
-    }
-    scene.fog.density=.011+speed*.000007;
-    for(let w=0;w<wheels.length;w+=2){
-      wheels[w].rotation.x-=speed*dt*.042;
-      wheels[w+1].rotation.x-=speed*dt*.042;
-    }
-    if (shouldUpdateHud) {
-      document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
-    }
-    if(distance>best){best=distance;localStorage.apexBest=best;}
-    // Rival AI progression and live race position are handled by RaceManager.
-    updateRivalFleet({ bots, elapsed, dt, distance, curveAt });
-    racePosition = getRacePosition(distance, bots);
-    if (shouldUpdateHud) {
-      ui.updateRaceHUD({
-        position: racePosition,
-        distance,
-        totalDistance: RACE_CONFIG.distanceKm,
-        progress: clamp(distance / RACE_CONFIG.distanceKm, 0, 1) * 100,
-        elapsed
-      });
-    }
-    const checkpoint=Math.min(6,Math.floor(distance/RACE_CONFIG.checkpointKm));
-    if(checkpoint>lastCheckpoint){
-      lastCheckpoint=checkpoint;
-      ui.setCheckpoint(checkpoint);
-    }
-    const remaining=RACE_CONFIG.distanceKm-distance;
-    finishGate.visible=remaining<=.45&&remaining>=-.01;
-    if(finishGate.visible){
-      finishGate.position.set(curveAt(RACE_CONFIG.distanceKm*1000)*.18,0,3.3-remaining*1000);
-    }
-    if(distance>=RACE_CONFIG.distanceKm)finishRace();
-  }
-  if (shouldUpdateHud) {
-    document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
-    document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
-    document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
-  }
-  
-
-  audio.update({dt,speed,throttle,boosting,handbrake,lateralVelocity,active:gameState==='playing'});
-
-  // CameraController owns chase and cockpit camera behavior.
-  cameraController.update({ dt, mode: cameraMode, speed, steerAngle });
-
-  if(gameState==='garage'){
-    garage.update(dt);
-    renderer.render(garage.scene,garage.camera);
-  }else{
-    renderer.render(scene,camera);
   }
 }
+
+const NO_CONTROLS = { throttle: false, brake: false, handbrake: false, boosting: false, steerInput: 0 };
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(Math.max(0, now - last) / 1000, 0.1);
+  last = now;
+
+  if (gameState === 'garage') {
+    garage.update(dt);
+    renderer.render(garage.scene, garage.camera);
+    return;
+  }
+
+  if (gameState === 'countdown') updateCountdown(now);
+  const playing = gameState === 'playing';
+  const { player } = race;
+  const controls = playing ? {
+    throttle: input.getThrottle(),
+    brake: input.getBrake(),
+    handbrake: input.getHandbrake(),
+    boosting: input.getBoosting(player.boost, player.speed),
+    steerInput: input.getSteerInput()
+  } : NO_CONTROLS;
+
+  if (playing) {
+    race.update(dt, controls, vehicleConfig);
+    handleImpacts(now);
+  }
+  if (gameState !== 'paused' && gameState !== 'settings') {
+    const motion = playing ? dt : 0;
+    updatePlayerVisuals(motion, controls);
+    rivalFleet.update(motion);
+    particles.update(motion, renderer.domElement.height);
+    world.follow(player.x, player.z);
+    cameraController.update({ dt, mode: cameraMode, state: player });
+  }
+
+  if (now - lastHudUpdate >= 66) {
+    lastHudUpdate = now;
+    ui.updateRaceHUD(race, RACE_CONFIG.checkpoints);
+    minimap.draw(player, race.rivals);
+  }
+  audio.update({
+    dt, speed: player.speed, throttle: controls.throttle, boosting: playing && player.boosting,
+    lateralVelocity: player.lateralVelocity, active: playing
+  });
+  if (playing && race.finished) finishRace();
+  renderer.render(scene, camera);
+}
+
 mobileDisplay = createMobileDisplay({
-  promptElement: document.getElementById('rotatePrompt'),
-  enableButton: document.getElementById('enableLandscape'),
+  promptElement: get('rotatePrompt'),
+  enableButton: get('enableLandscape'),
   onPortrait: pauseGame
 });
 
-document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
-showMainMenu();
-document.getElementById('raceDistance').innerHTML='0.00 <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  garage.resize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+returnToMenu();
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();garage.camera.aspect=innerWidth/innerHeight;garage.camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

@@ -1,50 +1,62 @@
 const OVERLAY_PANELS = ['mainMenu', 'pauseMenu', 'settingsMenu', 'countdownPanel', 'resultsMenu', 'garagePanel'];
+const CAMERA_NAMES = { chase: 'ORQADAN', cockpit: 'ICHKARIDAN' };
+
+export const formatTime = (seconds) => {
+  const hundredths = Math.floor(seconds * 100);
+  const pad = (value) => String(value).padStart(2, '0');
+  return pad(Math.floor(hundredths / 6000)) + ':' + pad(Math.floor(hundredths / 100) % 60) + '.' + pad(hundredths % 100);
+};
+
+export const formatMoney = (amount) => '$' + amount.toLocaleString('en-US').replaceAll(',', ' ');
 
 export function createUIManager() {
   const get = (id) => document.getElementById(id);
+  const setText = (id, text) => {
+    const element = get(id);
+    if (element.textContent !== text) element.textContent = text;
+  };
 
   function setOverlayPanel(panelId) {
     get('overlay').style.display = 'grid';
     get('overlay').classList.toggle('garage-mode', panelId === 'garagePanel');
-    for (const id of OVERLAY_PANELS) {
-      get(id).classList.toggle('hidden', id !== panelId);
-    }
+    get('overlay').classList.toggle('countdown-mode', panelId === 'countdownPanel');
+    document.body.classList.toggle('in-race', panelId === 'countdownPanel');
+    for (const id of OVERLAY_PANELS) get(id).classList.toggle('hidden', id !== panelId);
   }
 
-  function updateCameraLabels(mode) {
-    const label = mode === 'chase' ? 'CHASE' : 'COCKPIT';
-    get('cameraMode').textContent = label + ' CAMERA · C TO SWITCH';
-    const menuLabel = get('menuCamera');
-    if (menuLabel) menuLabel.textContent = 'START CAMERA: ' + label + ' · PRESS C TO SWITCH';
+  function hideOverlay() {
+    get('overlay').style.display = 'none';
+    document.body.classList.add('in-race');
   }
 
-  function updateCameraSetting(mode) {
-    const button = get('cameraSetting');
-    if (button) button.textContent = mode.toUpperCase();
+  function updateCameraLabels(mode, defaultMode) {
+    setText('menuCamera', 'KAMERA: ' + CAMERA_NAMES[mode] + ' · ALMASHTIRISH — C');
+    setText('cameraSetting', CAMERA_NAMES[defaultMode]);
   }
 
-  function setRaceProgress(progress) {
-    get('raceProgressFill').style.width = progress + '%';
+  function getDriveState(race) {
+    if (race.wrongWay) return 'TESKARI YO‘NALISH!';
+    if (race.player.drifting) return 'DRIFT · NITRO TO‘LYAPTI';
+    if (race.player.boosting) return 'NITRO!';
+    if (race.offRoad) return 'YO‘LDAN CHIQDINGIZ';
+    if (race.player.speed < -1) return 'ORQAGA';
+    return '';
   }
 
-  function setCheckpoint(checkpoint) {
-    const status = get('checkpointStatus');
-    status.textContent = checkpoint >= 6 ? 'FINAL SECTOR' : 'CHECKPOINT ' + checkpoint + ' / 6';
+  function updateRaceHUD(race, checkpoints) {
+    const progress = Math.min(1, Math.max(0, race.progress / race.totalDistance));
+    const speed = Math.abs(race.player.speed);
+    setText('position', race.position + ' / ' + (race.rivals.length + 1));
+    setText('raceDistance', (Math.max(0, race.totalDistance - race.progress) / 1000).toFixed(2) + ' KM');
+    setText('time', formatTime(race.elapsed));
+    setText('checkpointStatus', race.checkpoint >= checkpoints - 1 ? 'SO‘NGGI QISM' : 'NAZORAT NUQTASI ' + race.checkpoint + ' / ' + checkpoints);
+    setText('speed', String(Math.round(speed)).padStart(3, '0'));
+    setText('driveState', getDriveState(race));
+    get('driveState').classList.toggle('warning', race.wrongWay);
+    get('raceProgressFill').style.width = progress * 100 + '%';
+    get('meter').style.width = Math.min(100, (speed / 270) * 100) + '%';
+    get('boostMeter').style.width = race.player.boost + '%';
   }
 
-  function updateRaceHUD({ position, distance, totalDistance, progress, elapsed }) {
-    get('position').textContent = position + ' / 4';
-    get('raceDistance').innerHTML = distance.toFixed(2) + ' <small>/ ' + totalDistance.toFixed(1) + ' KM</small>';
-    get('raceProgressFill').style.width = progress + '%';
-    get('time').textContent = String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(Math.floor(elapsed % 60)).padStart(2, '0');
-  }
-
-  return {
-    setOverlayPanel,
-    updateCameraLabels,
-    updateCameraSetting,
-    setRaceProgress,
-    setCheckpoint,
-    updateRaceHUD
-  };
+  return { get, setText, setOverlayPanel, hideOverlay, updateCameraLabels, updateRaceHUD };
 }

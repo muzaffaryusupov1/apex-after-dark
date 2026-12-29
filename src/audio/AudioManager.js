@@ -118,16 +118,21 @@ export function createAudioManager() {
     setParam(masterGain?.gain, volume, 0.04);
   }
 
-  function update({ speed = 0, throttle = false, boosting = false, handbrake = false, lateralVelocity = 0, active = false }) {
+  function update({ speed = 0, throttle = false, boosting = false, lateralVelocity = 0, active = false }) {
     if (!context) return;
     const speedRatio = Math.min(1, Math.abs(speed) / 250);
-    const engineFrequency = 42 + speedRatio * 178 + (throttle ? 10 : 0);
+    // Revs climb inside each gear and drop on the shift, like a real gearbox.
+    const gears = [0, 45, 85, 130, 180, 275];
+    const kmh = Math.min(274, Math.abs(speed));
+    const gear = gears.findIndex((limit, i) => kmh >= limit && kmh < gears[i + 1]);
+    const revs = (kmh - gears[gear]) / (gears[gear + 1] - gears[gear]);
+    const engineFrequency = 48 + gear * 9 + revs * (gear === 0 ? 95 : 80) + (throttle ? 10 : 0);
     enginePrimary.frequency.setTargetAtTime(engineFrequency, context.currentTime, 0.07);
     engineHarmonic.frequency.setTargetAtTime(engineFrequency * 2.02, context.currentTime, 0.07);
     boostOscillator.frequency.setTargetAtTime(90 + speedRatio * 90, context.currentTime, 0.08);
     setParam(engineGain.gain, active ? 0.022 + speedRatio * 0.027 + (throttle ? 0.012 : 0) : 0, 0.12);
     setParam(windGain.gain, active ? speedRatio * 0.075 : 0, 0.18);
-    const slide = Math.min(1, Math.max(0, (Math.abs(lateralVelocity) - 1.15) / 6 + (handbrake ? 0.2 : 0)));
+    const slide = Math.min(1, Math.max(0, (Math.abs(lateralVelocity) - 3) / 7));
     setParam(tireGain.gain, active ? slide * 0.065 : 0, 0.07);
     setParam(boostGain.gain, active && boosting ? 0.025 : 0, 0.06);
   }
@@ -137,6 +142,10 @@ export function createAudioManager() {
     setVolume,
     getVolume: () => volume,
     update,
+    playImpact: (strength = 0.5) => {
+      playTone(70 + Math.random() * 25, 0.22, 'square', 0.05 + strength * 0.12);
+      playTone(190 + Math.random() * 90, 0.09, 'sawtooth', 0.03 + strength * 0.06);
+    },
     playUI: () => playTone(560, 0.055, 'sine', 0.045),
     playCountdown: (number = 1) => playTone(390 + number * 65, 0.13, 'triangle', 0.11),
     playGo: () => {

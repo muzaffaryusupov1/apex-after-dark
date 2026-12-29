@@ -1,48 +1,67 @@
 <!doctype html>
-<html lang="en">
+<html lang="uz">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>APEX — Night Run | Handling Update 03</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>APEX: AFTER DARK — Toshkent ko‘cha poygasi</title>
+<meta name="description" content="Toshkent ko‘chalarida 3D poyga: raqiblarni quvib o‘ting, pul yig‘ing, yangi mashinalar oling.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23071019'/%3E%3Cpath d='M16 5 27 27h-6l-5-11-5 11H5z' fill='%23eab66d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/styles/style.css">
 </head>
 <body>
 <div id="rotatePrompt" class="rotate-prompt" hidden>
   <div class="rotate-prompt-content">
     <div class="rotate-device-icon" aria-hidden="true">↻</div>
-    <div class="rotate-eyebrow">APEX · MOBILE MODE</div>
-    <h2>TURN YOUR DEVICE</h2>
-    <p>For the best racing experience, rotate your phone to landscape.</p>
-    <button id="enableLandscape" type="button">TRY LANDSCAPE MODE</button>
-    <small>On some browsers, you may need to rotate your phone manually.</small>
+    <div class="rotate-eyebrow">APEX · TELEFON REJIMI</div>
+    <h2>TELEFONNI BURING</h2>
+    <p>Qulay o‘ynash uchun telefonni yonboshlatib ushlang.</p>
+    <button id="enableLandscape" type="button">YONBOSH REJIMGA O‘TISH</button>
+    <small>Ba’zi brauzerlarda telefonni o‘zingiz burishingiz kerak.</small>
   </div>
-</div><div id="raceProgress"><div id="raceProgressFill"></div></div><div id="checkpointStatus">CHECKPOINT 0 / 6</div>
-<div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>POSITION</small><strong id="position">1 / 4</strong></div><div><small>RACE DISTANCE</small><strong id="raceDistance">0.0 <small>/ 3.0 KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
-<div id="mobile" aria-label="Touch driving controls">
+</div>
+<div id="hud">
+  <div id="raceProgress"><div id="raceProgressFill"></div></div>
+  <div id="checkpointStatus"></div>
+  <canvas id="minimap" aria-hidden="true"></canvas>
+  <button id="pauseButton" type="button" aria-label="Pauza">❚❚</button>
+  <div class="top">
+    <div class="brand">A P E X <b> / </b> TOSHKENT</div>
+    <div class="stat"><div><small>O‘RIN</small><strong id="position"></strong></div><div><small>QOLDI</small><strong id="raceDistance"></strong></div><div><small>VAQT</small><strong id="time"></strong></div></div>
+  </div>
+  <div id="driveState" role="status"></div>
+  <div class="bottom">
+    <div class="keys">W / ↑ GAZ &nbsp; S / ↓ TORMOZ<br>A D / ← → RUL &nbsp; SPACE QO‘L TORMOZI<br>SHIFT NITRO &nbsp; C KAMERA &nbsp; R QAYTADAN</div>
+    <div class="gauges">
+      <div class="speed"><span id="speed">000</span><small>KM/S</small></div>
+      <div class="bar"><i id="meter"></i></div>
+      <div class="bar boost-bar"><i id="boostMeter"></i></div><small class="boost-label">NITRO</small>
+    </div>
+  </div>
+</div>
+<div id="mobile" aria-label="Boshqaruv tugmalari">
   <div class="mobile-steering">
-    <button id="left" class="control-steer" aria-label="Steer left">◀</button>
-    <button id="right" class="control-steer" aria-label="Steer right">▶</button>
+    <button id="left" class="control-steer" aria-label="Chapga">◀</button>
+    <button id="right" class="control-steer" aria-label="O‘ngga">▶</button>
   </div>
   <div class="mobile-actions">
-    <button id="handbrake" class="control-utility" aria-label="Handbrake">HB</button>
-    <button id="boost" class="control-utility control-boost" aria-label="Boost">BOOST</button>
-    <button id="brake" class="control-pedal control-brake" aria-label="Brake">BRAKE</button>
-    <button id="throttle" class="control-pedal control-throttle" aria-label="Accelerate">GAS</button>
+    <button id="handbrake" class="control-utility" aria-label="Qo‘l tormozi">QO‘L</button>
+    <button id="boost" class="control-utility control-boost" aria-label="Nitro">NITRO</button>
+    <button id="brake" class="control-pedal control-brake" aria-label="Tormoz">TORMOZ</button>
+    <button id="throttle" class="control-pedal control-throttle" aria-label="Gaz">GAZ</button>
   </div>
 </div>
 <div id="overlay">
   <div class="panel" id="mainMenu">
-    <div class="eyebrow">STREET RACING · SIMCADE PROTOTYPE</div>
+    <div class="eyebrow">TOSHKENT · KO‘CHA POYGASI</div>
     <h1>APEX<br>AFTER DARK</h1>
-    <p>Own the night. Find your line. Push beyond the limit.</p>
-    <div class="menu-actions"><button id="start">START DRIVE</button><button class="secondary" id="garageButton">GARAGE</button><button class="secondary" id="openSettings">SETTINGS</button></div>
-    <p class="hint" id="menuCamera">START CAMERA: CHASE · PRESS C TO SWITCH</p>
-    <p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST</p>
+    <p>Tanish ko‘chalar. Katta tezlik. Jarimasiz.</p>
+    <div class="menu-actions"><button id="start">POYGANI BOSHLASH</button><button class="secondary" id="garageButton">GARAJ</button><button class="secondary" id="openSettings">SOZLAMALAR</button></div>
+    <p class="hint" id="menuCamera"></p>
+    <p class="hint">WASD / STRELKALAR — HAYDASH · SPACE — DRIFT · SHIFT — NITRO</p>
   </div>
   <div class="panel hidden garage-panel" id="garagePanel">
-    <div class="eyebrow">APEX MOTORSPORT · SHOWROOM</div>
-    <div class="garage-wallet">AVAILABLE CREDITS <strong id="garageCredits">$1,000</strong></div>
-    <h1>THE GARAGE</h1>
-    <p>Your machine. Your identity. Your road.</p>
+    <div class="eyebrow">MASHINALAR</div>
+    <div class="garage-wallet">HISOBINGIZDA <strong id="garageCredits">$1,000</strong></div>
+    <h1>GARAJ</h1>
     <div class="garage-vehicle-info">
       <div class="garage-category" id="garageCategory">STREET COUPE</div>
       <strong id="garageVehicleName">APEX GT</strong>
@@ -50,40 +69,40 @@
       <div class="garage-vehicle-price" id="garageVehiclePrice">IN YOUR GARAGE · ACTIVE CAR</div>
     </div>
     <div class="garage-stats">
-      <div><span>TOP SPEED</span><div class="garage-stat-track"><i id="statSpeed"></i></div></div>
-      <div><span>ACCELERATION</span><div class="garage-stat-track"><i id="statAcceleration"></i></div></div>
-      <div><span>HANDLING</span><div class="garage-stat-track"><i id="statHandling"></i></div></div>
-      <div><span>BRAKING</span><div class="garage-stat-track"><i id="statBraking"></i></div></div>
+      <div><span>TEZLIK</span><div class="garage-stat-track"><i id="statSpeed"></i></div></div>
+      <div><span>TEZLANISH</span><div class="garage-stat-track"><i id="statAcceleration"></i></div></div>
+      <div><span>BOSHQARUV</span><div class="garage-stat-track"><i id="statHandling"></i></div></div>
+      <div><span>TORMOZ</span><div class="garage-stat-track"><i id="statBraking"></i></div></div>
     </div>
     <div class="garage-controls">
-      <button class="secondary garage-arrow" id="garagePrevious" aria-label="Previous vehicle">‹</button>
-      <button id="garageSelect">SELECT VEHICLE</button>
-      <button class="secondary garage-arrow" id="garageNext" aria-label="Next vehicle">›</button>
+      <button class="secondary garage-arrow" id="garagePrevious" aria-label="Oldingi mashina">‹</button>
+      <button id="garageSelect">TANLASH</button>
+      <button class="secondary garage-arrow" id="garageNext" aria-label="Keyingi mashina">›</button>
     </div>
-    <p class="garage-selected" id="garageSelectedStatus">CURRENTLY SELECTED</p>
-    <div class="menu-actions"><button class="secondary" id="garageBack">BACK TO MENU</button></div>
+    <p class="garage-selected" id="garageSelectedStatus"></p>
+    <div class="menu-actions"><button class="secondary" id="garageBack">MENYUGA QAYTISH</button></div>
   </div>
   <div class="panel hidden" id="pauseMenu">
-    <div class="eyebrow">SESSION PAUSED</div><h1>PAUSED</h1>
-    <p>Take a breath. The road will wait.</p>
-    <div class="menu-actions"><button id="resume">RESUME</button><button class="secondary" id="restart">RESTART</button><button class="secondary" id="pauseSettings">SETTINGS</button><button class="secondary" id="mainMenuButton">MAIN MENU</button></div>
-    <p class="hint">PRESS ESC TO RESUME</p>
+    <div class="eyebrow">POYGA TO‘XTATILDI</div><h1>PAUZA</h1>
+    <p>Dam oling, yo‘l kutib turadi.</p>
+    <div class="menu-actions"><button id="resume">DAVOM ETISH</button><button class="secondary" id="restart">QAYTADAN</button><button class="secondary" id="pauseSettings">SOZLAMALAR</button><button class="secondary" id="mainMenuButton">BOSH MENYU</button></div>
+    <p class="hint">DAVOM ETISH — ESC</p>
   </div>
   <div class="panel hidden" id="settingsMenu">
-    <div class="eyebrow">GAME PREFERENCES</div><h1>SETTINGS</h1>
-    <div class="setting-row"><span>DEFAULT CAMERA</span><button class="secondary" id="cameraSetting">CHASE</button></div>
-    <div class="setting-row"><span>GRAPHICS QUALITY</span><select id="graphicsQuality" class="quality-select"><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></div>
-    <div class="setting-row"><span>MASTER VOLUME</span><div class="volume-control"><input id="masterVolume" type="range" min="0" max="100" value="55"><strong id="masterVolumeValue">55%</strong></div></div>
-    <p class="hint">CHANGE CAMERA DURING A DRIVE WITH C</p>
-    <div class="menu-actions"><button id="settingsBack">BACK</button></div>
+    <div class="eyebrow">O‘YIN</div><h1>SOZLAMALAR</h1>
+    <div class="setting-row"><span>KAMERA</span><button class="secondary" id="cameraSetting">ORQADAN</button></div>
+    <div class="setting-row"><span>GRAFIKA</span><select id="graphicsQuality" class="quality-select"><option value="low">PAST</option><option value="medium">O‘RTA</option><option value="high">YUQORI</option></select></div>
+    <div class="setting-row"><span>OVOZ</span><div class="volume-control"><input id="masterVolume" type="range" min="0" max="100" value="55"><strong id="masterVolumeValue">55%</strong></div></div>
+    <p class="hint">POYGADA KAMERANI C TUGMASI ALMASHTIRADI</p>
+    <div class="menu-actions"><button id="settingsBack">ORQAGA</button></div>
   </div>
-  <div class="panel hidden" id="countdownPanel"><div class="eyebrow">GET READY</div><div id="countdown">3</div><p>3 KM SPRINT · 3 RIVALS</p></div>
+  <div class="panel hidden" id="countdownPanel"><div class="eyebrow">TAYYORLANING</div><div id="countdown">3</div><p>1 AYLANA · 3 RAQIB</p></div>
   <div class="panel hidden" id="resultsMenu">
-    <div class="eyebrow">RACE COMPLETE</div><h1 id="resultTitle">FINISH</h1>
-    <p id="resultMessage">You made it to the finish line.</p>
-    <div class="result-stats"><div><strong id="resultPosition">1 / 4</strong><span>POSITION</span></div><div><strong id="resultTime">00:00</strong><span>RACE TIME</span></div></div>
-    <div class="reward-stats"><div><strong id="resultReward">+$1,200</strong><span>RACE REWARD</span></div><div><strong id="resultBalance">$2,200</strong><span>WALLET BALANCE</span></div></div>
-    <div class="menu-actions"><button id="raceAgain">RACE AGAIN</button><button class="secondary" id="resultsMenuButton">MAIN MENU</button></div>
+    <div class="eyebrow">POYGA TUGADI</div><h1 id="resultTitle">MARRA</h1>
+    <p id="resultMessage"></p>
+    <div class="result-stats"><div><strong id="resultPosition">1 / 4</strong><span>O‘RIN</span></div><div><strong id="resultTime">00:00</strong><span>VAQT</span></div><div><strong id="resultBest"></strong><span>ENG YAXSHI</span></div></div>
+    <div class="reward-stats"><div><strong id="resultReward">+$1,200</strong><span>MUKOFOT</span></div><div><strong id="resultBalance">$2,200</strong><span>HISOBINGIZDA</span></div></div>
+    <div class="menu-actions"><button id="raceAgain">YANA POYGA</button><button class="secondary" id="resultsMenuButton">BOSH MENYU</button></div>
   </div>
 </div>
 <script type="module" src="/src/main.js"></script>
