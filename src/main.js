@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
 import { updateVehiclePhysics } from './vehicle/VehicleController.js';
-import { createPlayerCar } from './vehicle/VehicleFactory.js';
+import { createPlayerCar, updatePlayerCar } from './vehicle/VehicleFactory.js';
+import { VEHICLE_CATALOG, getVehicleById } from './vehicle/VehicleCatalog.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
@@ -9,8 +10,13 @@ import { createRivalFleet, createFinishGate, updateRivalFleet, getRacePosition }
 import { createUIManager } from './ui/UIManager.js';
 import { createGarageScene } from './garage/GarageScene.js';
 const { scene, camera, renderer, segments } = createWorld(THREE);
-const { car, wheels } = createPlayerCar(THREE, scene);
-const garage = createGarageScene(THREE);
+let selectedVehicle = getVehicleById(localStorage.getItem('apexSelectedVehicle'));
+let previewVehicleIndex = VEHICLE_CATALOG.findIndex((vehicle) => vehicle.id === selectedVehicle.id);
+let activeVehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
+const playerCar = createPlayerCar(THREE, scene, selectedVehicle);
+const car = playerCar.car;
+let wheels = playerCar.wheels;
+const garage = createGarageScene(THREE, selectedVehicle);
 const bots = createRivalFleet(THREE, scene);
 const finishGate = createFinishGate(THREE, scene);
 let cameraMode='chase';
@@ -41,10 +47,34 @@ function showMainMenu(){
   document.getElementById('start').textContent='START DRIVE';
   updateCameraLabels();updateCameraSetting();
 }
+function updateGaragePreview(){
+  const vehicle = VEHICLE_CATALOG[previewVehicleIndex];
+  garage.setVehicle(vehicle);
+  document.getElementById('garageCategory').textContent = vehicle.category;
+  document.getElementById('garageVehicleName').textContent = vehicle.name;
+  document.getElementById('garageVehicleCount').textContent =
+    String(previewVehicleIndex + 1).padStart(2, '0') + ' / ' + String(VEHICLE_CATALOG.length).padStart(2, '0');
+  document.getElementById('statSpeed').style.width = vehicle.stats.speed + '%';
+  document.getElementById('statAcceleration').style.width = vehicle.stats.acceleration + '%';
+  document.getElementById('statHandling').style.width = vehicle.stats.handling + '%';
+  document.getElementById('statBraking').style.width = vehicle.stats.braking + '%';
+  const isSelected = vehicle.id === selectedVehicle.id;
+  document.getElementById('garageSelect').textContent = isSelected ? 'SELECTED' : 'SELECT VEHICLE';
+  document.getElementById('garageSelectedStatus').textContent = isSelected ? 'CURRENTLY SELECTED' : 'PREVIEWING VEHICLE';
+}
 function openGarage(){
   gameState='garage';
   running=false;
+  previewVehicleIndex = Math.max(0, VEHICLE_CATALOG.findIndex((vehicle) => vehicle.id === selectedVehicle.id));
+  updateGaragePreview();
   setOverlayPanel('garagePanel');
+}
+function selectGarageVehicle(){
+  selectedVehicle = VEHICLE_CATALOG[previewVehicleIndex];
+  localStorage.setItem('apexSelectedVehicle', selectedVehicle.id);
+  wheels = updatePlayerCar(THREE, car, selectedVehicle);
+  activeVehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
+  updateGaragePreview();
 }
 function closeSettings(){
   if(gameState!=='settings')return;
@@ -99,6 +129,15 @@ function finishRace(){
 document.getElementById('raceAgain').onclick=()=>startCountdown(true);
 document.getElementById('garageButton').onclick=openGarage;
 document.getElementById('garageBack').onclick=showMainMenu;
+document.getElementById('garagePrevious').onclick=()=>{
+  previewVehicleIndex=(previewVehicleIndex-1+VEHICLE_CATALOG.length)%VEHICLE_CATALOG.length;
+  updateGaragePreview();
+};
+document.getElementById('garageNext').onclick=()=>{
+  previewVehicleIndex=(previewVehicleIndex+1)%VEHICLE_CATALOG.length;
+  updateGaragePreview();
+};
+document.getElementById('garageSelect').onclick=selectGarageVehicle;
 document.getElementById('resultsMenuButton').onclick=reset;
 document.getElementById('start').onclick=()=>startCountdown(true);
 document.getElementById('resume').onclick=resumeGame;
@@ -164,7 +203,7 @@ function animate(now){
       steerAngle,
       lateralVelocity,
       offset,
-      config:VEHICLE_CONFIG,
+      config:activeVehicleConfig,
       THREE
     });
     ({speed,boost,steerAngle,lateralVelocity,offset}=vehicleState);
@@ -187,7 +226,7 @@ function animate(now){
     }
     const offRoad=Math.abs(offset)>4.05;
     if(offRoad){
-      const slowdown=VEHICLE_CONFIG.offRoadDrag*dt;
+      const slowdown=activeVehicleConfig.offRoadDrag*dt;
       speed=speed>0?Math.max(0,speed-slowdown):Math.min(0,speed+slowdown);
     }
     scene.fog.density=.011+speed*.000007;
