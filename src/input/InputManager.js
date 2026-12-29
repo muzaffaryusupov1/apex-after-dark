@@ -55,7 +55,7 @@ export function createInputManager({ onPause, onResume, onRestart, onCameraToggl
     getThrottle: () => Boolean(keys.w || keys.arrowup),
     getBrake: () => Boolean(keys.s || keys.arrowdown),
     getHandbrake: () => Boolean(keys[' ']),
-    getBoosting: (boost, speed) => Boolean(keys.shift && boost > 0 && keys.w && speed >= 0),
+    getBoosting: (boost, speed) => Boolean(keys.shift && boost > 0 && (keys.w || keys.arrowup) && speed >= 0),
     getSteerInput: () => (((keys.a || keys.arrowleft) ? -1 : 0) + ((keys.d || keys.arrowright) ? 1 : 0)) || steerTouch,
     destroy() {
       removeEventListener('keydown', handleKeyDown);
