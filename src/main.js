@@ -46,6 +46,7 @@ function updateCameraLabels(){
 
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
+let lastHudUpdate=0;
 
 const ui = createUIManager();
 const setOverlayPanel = ui.setOverlayPanel;
@@ -247,6 +248,8 @@ const input = createInputManager({
 function animate(now){
   requestAnimationFrame(animate);
   const dt=Math.min((now-last)/1000,.035);last=now;
+  const shouldUpdateHud = now - lastHudUpdate >= 100;
+  if (shouldUpdateHud) lastHudUpdate = now;
   const throttle=input.getThrottle(), brake=input.getBrake();
   handbrake=input.getHandbrake();
   const boosting=input.getBoosting(boost,speed);
@@ -311,18 +314,22 @@ function animate(now){
       wheels[w].rotation.x-=speed*dt*.042;
       wheels[w+1].rotation.x-=speed*dt*.042;
     }
-    document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
+    if (shouldUpdateHud) {
+      document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
+    }
     if(distance>best){best=distance;localStorage.apexBest=best;}
     // Rival AI progression and live race position are handled by RaceManager.
     updateRivalFleet({ bots, elapsed, dt, distance, curveAt });
     racePosition = getRacePosition(distance, bots);
-    ui.updateRaceHUD({
-      position: racePosition,
-      distance,
-      totalDistance: RACE_CONFIG.distanceKm,
-      progress: clamp(distance / RACE_CONFIG.distanceKm, 0, 1) * 100,
-      elapsed
-    });
+    if (shouldUpdateHud) {
+      ui.updateRaceHUD({
+        position: racePosition,
+        distance,
+        totalDistance: RACE_CONFIG.distanceKm,
+        progress: clamp(distance / RACE_CONFIG.distanceKm, 0, 1) * 100,
+        elapsed
+      });
+    }
     const checkpoint=Math.min(6,Math.floor(distance/RACE_CONFIG.checkpointKm));
     if(checkpoint>lastCheckpoint){
       lastCheckpoint=checkpoint;
@@ -335,9 +342,11 @@ function animate(now){
     }
     if(distance>=RACE_CONFIG.distanceKm)finishRace();
   }
-  document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
-  document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
-  document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
+  if (shouldUpdateHud) {
+    document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
+    document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
+    document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
+  }
   
 
   audio.update({dt,speed,throttle,boosting,handbrake,lateralVelocity,active:gameState==='playing'});
