@@ -4,12 +4,34 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>APEX — Night Run | Handling Update 03</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eef5f7;font-family:Inter,ui-sans-serif,system-ui,Arial}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}.brand{font-size:12px;letter-spacing:.32em;font-weight:800;color:#9fb5c0}.brand b{color:#f3b65c}.stat{display:flex;gap:28px;text-align:right}.stat small{display:block;color:#91a6b1;font-size:9px;letter-spacing:.2em}.stat strong{font-size:24px;font-weight:650}.bottom{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:end;color:#a9bac2;font-size:11px;letter-spacing:.08em}.keys{line-height:1.8}.speed{font-size:42px;font-weight:750;color:#fff;line-height:1}.speed small{font-size:10px;color:#a9bac2;letter-spacing:.18em;margin-left:5px}.bar{width:140px;height:3px;background:#31424b;margin-top:9px}.bar i{display:block;height:100%;width:0;background:#f3b65c}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#071019aa,#071019dd);z-index:5}.panel{text-align:center;padding:30px;max-width:540px}.eyebrow{font-size:10px;letter-spacing:.4em;color:#eab66d}.panel h1{font-size:clamp(42px,8vw,76px);letter-spacing:.07em;line-height:.95;margin:18px 0 12px}.panel p{color:#a9bac2;line-height:1.7;font-size:13px}.panel button{pointer-events:auto;margin-top:18px;border:0;background:#e8ad5c;color:#101820;padding:15px 34px;font-weight:850;letter-spacing:.18em;cursor:pointer}.panel button:hover{background:#ffd08a}.hint{font-size:10px!important;letter-spacing:.1em;margin-top:24px}#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}#mobile button{pointer-events:auto;width:62px;height:62px;border:1px solid #ffffff55;border-radius:50%;background:#10202c99;color:white;font-size:22px;touch-action:none}@media(max-width:700px){.top{left:15px;right:15px;top:14px}.stat{gap:12px}.stat strong{font-size:18px}.bottom{left:15px;right:15px;bottom:15px}.keys{display:none}#mobile{display:flex}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eef5f7;font-family:Inter,ui-sans-serif,system-ui,Arial}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}.brand{font-size:12px;letter-spacing:.32em;font-weight:800;color:#9fb5c0}.brand b{color:#f3b65c}.stat{display:flex;gap:28px;text-align:right}.stat small{display:block;color:#91a6b1;font-size:9px;letter-spacing:.2em}.stat strong{font-size:24px;font-weight:650}.bottom{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:end;color:#a9bac2;font-size:11px;letter-spacing:.08em}.keys{line-height:1.8}.speed{font-size:42px;font-weight:750;color:#fff;line-height:1}.speed small{font-size:10px;color:#a9bac2;letter-spacing:.18em;margin-left:5px}.bar{width:140px;height:3px;background:#31424b;margin-top:9px}.bar i{display:block;height:100%;width:0;background:#f3b65c}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#071019aa,#071019dd);z-index:5}.panel{text-align:center;padding:30px;max-width:540px}.eyebrow{font-size:10px;letter-spacing:.4em;color:#eab66d}.panel h1{font-size:clamp(42px,8vw,76px);letter-spacing:.07em;line-height:.95;margin:18px 0 12px}.panel p{color:#a9bac2;line-height:1.7;font-size:13px}.panel button{pointer-events:auto;margin-top:18px;border:0;background:#e8ad5c;color:#101820;padding:15px 34px;font-weight:850;letter-spacing:.18em;cursor:pointer}.panel button:hover{background:#ffd08a}.hint{font-size:10px!important;letter-spacing:.1em;margin-top:18px}.menu-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px}.panel button.secondary{background:transparent;border:1px solid #71838d;color:#d9e3e8}.panel button.secondary:hover{background:#1c2b35}.panel button{min-width:155px}.menu-view{display:block}.hidden{display:none!important}#countdown{font-size:clamp(76px,18vw,150px);font-weight:900;letter-spacing:.04em;color:#f3b65c;text-shadow:0 8px 35px #000;line-height:1}#overlay .panel{width:min(92vw,600px)}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px auto;max-width:360px;color:#c5d0d6;font-size:12px;letter-spacing:.1em}.setting-row button{margin:0;min-width:130px;padding:12px 16px}#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}#mobile button{pointer-events:auto;width:62px;height:62px;border:1px solid #ffffff55;border-radius:50%;background:#10202c99;color:white;font-size:22px;touch-action:none}@media(max-width:700px){.top{left:15px;right:15px;top:14px}.stat{gap:12px}.stat strong{font-size:18px}.bottom{left:15px;right:15px;bottom:15px}.keys{display:none}#mobile{display:flex}}
 </style></head>
 <body>
 <div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>BEST DISTANCE</small><strong id="best">0.0 <small>KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
 <div id="mobile"><button id="left">◀</button><button id="right">▶</button></div>
-<div id="overlay"><div class="panel"><div class="eyebrow">NIGHT DRIVE · SIMCADE BUILD</div><h1>APEX<br>AFTER DARK</h1><p>A cinematic night-run racing prototype. Push the throttle, carve through the bends, and see how far you can go without leaving the road.</p><button id="start">START ENGINE</button><p class="hint" id="menuCamera">START CAMERA: CHASE · PRESS C TO SWITCH</p><p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST · R RESTART</p></div></div>
+<div id="overlay">
+  <div class="panel" id="mainMenu">
+    <div class="eyebrow">STREET RACING · SIMCADE PROTOTYPE</div>
+    <h1>APEX<br>AFTER DARK</h1>
+    <p>Own the night. Find your line. Push beyond the limit.</p>
+    <div class="menu-actions"><button id="start">START DRIVE</button><button class="secondary" id="openSettings">SETTINGS</button></div>
+    <p class="hint" id="menuCamera">START CAMERA: CHASE · PRESS C TO SWITCH</p>
+    <p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST</p>
+  </div>
+  <div class="panel hidden" id="pauseMenu">
+    <div class="eyebrow">SESSION PAUSED</div><h1>PAUSED</h1>
+    <p>Take a breath. The road will wait.</p>
+    <div class="menu-actions"><button id="resume">RESUME</button><button class="secondary" id="restart">RESTART</button><button class="secondary" id="pauseSettings">SETTINGS</button><button class="secondary" id="mainMenuButton">MAIN MENU</button></div>
+    <p class="hint">PRESS ESC TO RESUME</p>
+  </div>
+  <div class="panel hidden" id="settingsMenu">
+    <div class="eyebrow">GAME PREFERENCES</div><h1>SETTINGS</h1>
+    <div class="setting-row"><span>DEFAULT CAMERA</span><button class="secondary" id="cameraSetting">CHASE</button></div>
+    <p class="hint">CHANGE CAMERA DURING A DRIVE WITH C</p>
+    <div class="menu-actions"><button id="settingsBack">BACK</button></div>
+  </div>
+  <div class="panel hidden" id="countdownPanel"><div class="eyebrow">GET READY</div><div id="countdown">3</div><p>THE NIGHT IS YOURS.</p></div>
+</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131d);scene.fog=new THREE.FogExp2(0x08131d,.012);
@@ -34,6 +56,9 @@ const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new T
 // Small reflective roadside posts.
 for(let i=0;i<70;i++){let z=-i*7-5;let cx=Math.sin((i*.7)*.055)*5;for(let side of [-1,1]){let p=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),new THREE.MeshStandardMaterial({color:0xb9c4c8,emissive:0x18242a}));p.position.set(cx+side*6.05,.38,z);scene.add(p)}}
 let cameraMode='chase';
+let defaultCameraMode='chase';
+let gameState='menu';
+let countdownRemaining=0;
 function getGameKey(e){
   // Use physical key codes for letter controls so the game works with non-English keyboard layouts too.
   if(e.code && e.code.startsWith('Key')) return e.code.slice(3).toLowerCase();
@@ -49,10 +74,16 @@ const keys={};addEventListener('keydown',e=>{
   const key=getGameKey(e);
   keys[key]=true;
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
-  if(key==='r')reset();
+  if(key==='escape' && !e.repeat){
+    if(gameState==='playing') pauseGame();
+    else if(gameState==='paused') resumeGame();
+    else if(gameState==='settings') closeSettings();
+  }
+  if(key==='r' && !e.repeat && (gameState==='playing'||gameState==='paused')) startCountdown(true);
   if(e.code==='KeyC' && !e.repeat){
     cameraMode=cameraMode==='chase'?'cockpit':'chase';
     updateCameraLabels();
+    updateCameraSetting();
   }
 });addEventListener('keyup',e=>keys[getGameKey(e)]=false);
 let steerTouch=0;document.getElementById('left').onpointerdown=()=>steerTouch=-1;document.getElementById('right').onpointerdown=()=>steerTouch=1;for(let id of ['left','right'])document.getElementById(id).onpointerup=()=>steerTouch=0;
@@ -76,15 +107,58 @@ const VEHICLE_CONFIG={
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
 document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
-function reset(){
-  speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
-  car.position.x=0;car.rotation.set(0,0,0);
-  document.getElementById('overlay').style.display='grid';running=false;
-  document.getElementById('start').textContent='START ENGINE';
+function setOverlayPanel(panelId){
+  document.getElementById('overlay').style.display='grid';
+  for(const id of ['mainMenu','pauseMenu','settingsMenu','countdownPanel'])document.getElementById(id).classList.toggle('hidden',id!==panelId);
 }
-document.getElementById('start').onclick=()=>{
-  if(distance>0)reset();
-  running=true;document.getElementById('overlay').style.display='none';last=performance.now();
+function updateCameraSetting(){
+  const button=document.getElementById('cameraSetting');
+  if(button)button.textContent=defaultCameraMode.toUpperCase();
+}
+function showMainMenu(){
+  gameState='menu';running=false;setOverlayPanel('mainMenu');
+  document.getElementById('start').textContent='START DRIVE';
+  updateCameraLabels();updateCameraSetting();
+}
+function closeSettings(){
+  if(gameState!=='settings')return;
+  if(settingsReturnState==='paused'){gameState='paused';setOverlayPanel('pauseMenu');}
+  else showMainMenu();
+}
+let settingsReturnState='menu';
+function openSettings(){
+  settingsReturnState=gameState==='paused'?'paused':'menu';
+  gameState='settings';setOverlayPanel('settingsMenu');updateCameraSetting();
+}
+function startCountdown(restart=false){
+  if(restart){
+    speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
+    car.position.set(0,0,3.3);car.rotation.set(0,0,0);
+  }
+  cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
+  gameState='countdown';running=false;countdownRemaining=3.0;
+  document.getElementById('countdown').textContent='3';
+  setOverlayPanel('countdownPanel');last=performance.now();
+}
+function pauseGame(){
+  if(gameState!=='playing')return;
+  gameState='paused';running=false;setOverlayPanel('pauseMenu');
+}
+function resumeGame(){
+  if(gameState!=='paused')return;
+  gameState='playing';running=true;document.getElementById('overlay').style.display='none';last=performance.now();
+}
+function reset(){showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;car.position.set(0,0,3.3);car.rotation.set(0,0,0);}
+document.getElementById('start').onclick=()=>startCountdown(true);
+document.getElementById('resume').onclick=resumeGame;
+document.getElementById('restart').onclick=()=>startCountdown(true);
+document.getElementById('mainMenuButton').onclick=reset;
+document.getElementById('openSettings').onclick=openSettings;
+document.getElementById('pauseSettings').onclick=openSettings;
+document.getElementById('settingsBack').onclick=closeSettings;
+document.getElementById('cameraSetting').onclick=()=>{
+  defaultCameraMode=defaultCameraMode==='chase'?'cockpit':'chase';
+  cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
 };
 function curveAt(d){return Math.sin(d*.0009)*4.8+Math.sin(d*.00033)*2.3}
 const clamp=THREE.MathUtils.clamp;
@@ -94,7 +168,16 @@ function animate(now){
   const throttle=!!(keys.w||keys.arrowup), brake=!!(keys.s||keys.arrowdown);
   handbrake=!!keys[' '];
   const boosting=!!keys.shift && boost>0 && throttle && speed>=0;
-  if(running){
+  if(gameState==='countdown'){
+    countdownRemaining-=dt;
+    const count=Math.ceil(countdownRemaining);
+    document.getElementById('countdown').textContent=count>0?String(count):'GO!';
+    if(countdownRemaining<=0){
+      gameState='playing';running=true;document.getElementById('overlay').style.display='none';
+      last=now;
+    }
+  }
+  if(running && gameState==='playing'){
     elapsed+=dt;
 
     // Pedals: S brakes while moving forward, then selects reverse after stopping.
@@ -190,6 +273,8 @@ function animate(now){
   document.getElementById('cameraMode').textContent=cameraLabel+' · C TO SWITCH';
   renderer.render(scene,camera);
 }
+document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
+showMainMenu();
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
