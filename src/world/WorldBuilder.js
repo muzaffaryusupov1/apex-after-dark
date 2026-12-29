@@ -26,6 +26,8 @@ export function createWorld(THREE) {
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x101c20, roughness: 1 });
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xd4d0bd, roughness: 0.8 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x58636a, metalness: 0.65, roughness: 0.42 });
+  const amberReflectorMat = new THREE.MeshStandardMaterial({ color: 0xffc16b, emissive: 0x9b4b12, emissiveIntensity: 1.1, roughness: 0.35 });
+  const blueReflectorMat = new THREE.MeshStandardMaterial({ color: 0x8bdcff, emissive: 0x14517a, emissiveIntensity: 1.0, roughness: 0.35 });
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 500), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -55,6 +57,15 @@ export function createWorld(THREE) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 5), railMat);
       rail.position.set(side * 6.5, 0.34, 0);
       group.add(rail);
+
+      if (i % 2 === 0) {
+        const reflector = new THREE.Mesh(
+          new THREE.BoxGeometry(0.07, 0.09, 0.14),
+          side < 0 ? amberReflectorMat : blueReflectorMat
+        );
+        reflector.position.set(side * 5.72, 0.09, 1.92);
+        group.add(reflector);
+      }
     }
 
     if (i % 2 === 0) {

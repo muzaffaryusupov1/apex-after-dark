@@ -10,8 +10,13 @@ import { createRivalFleet, createFinishGate, updateRivalFleet, getRacePosition }
 import { createUIManager } from './ui/UIManager.js';
 import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
+import { createAudioManager } from './audio/AudioManager.js';
 const { scene, camera, renderer, segments } = createWorld(THREE);
 const economy = createEconomyManager(VEHICLE_CATALOG);
+const audio = createAudioManager();
+const storedVolume = Number(localStorage.getItem('apexMasterVolume') ?? 55);
+const initialVolume = Number.isFinite(storedVolume) ? Math.min(100, Math.max(0, storedVolume)) : 55;
+audio.setVolume(initialVolume / 100);
 let selectedVehicle = getVehicleById(economy.getState().selectedVehicleId);
 let previewVehicleIndex = VEHICLE_CATALOG.findIndex((vehicle) => vehicle.id === selectedVehicle.id);
 let activeVehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
@@ -28,6 +33,7 @@ let racePosition=1;
 let lastCheckpoint=0;
 let gameState='menu';
 let countdownRemaining=0;
+let lastCountdownCue=3;
 function updateCameraLabels(){
   ui.updateCameraLabels(cameraMode);
 }
@@ -103,6 +109,7 @@ function openSettings(){
   gameState='settings';setOverlayPanel('settingsMenu');updateCameraSetting();
 }
 function startCountdown(restart=false){
+  audio.unlock();
   if(restart){
     speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
     racePosition=1;lastCheckpoint=0;
@@ -115,7 +122,8 @@ function startCountdown(restart=false){
     car.position.set(0,0,3.3);car.rotation.set(0,0,0);
   }
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
-  gameState='countdown';running=false;countdownRemaining=3.0;
+  gameState='countdown';running=false;countdownRemaining=3.0;lastCountdownCue=3;
+  audio.playCountdown(3);
   document.getElementById('countdown').textContent='3';
   setOverlayPanel('countdownPanel');last=performance.now();
 }
@@ -135,6 +143,7 @@ function reset(){
 }
 function finishRace(){
   gameState='results';running=false;
+  audio.playFinish();
   const placeSuffix=racePosition===1?'ST':racePosition===2?'ND':racePosition===3?'RD':'TH';
   document.getElementById('resultTitle').textContent=racePosition===1?'YOU WIN':racePosition===2?'2ND PLACE':racePosition===3?'3RD PLACE':'RACE COMPLETE';
   document.getElementById('resultMessage').textContent=racePosition===1?'Clean run. You own the night.':'The race is over. Tune your line and take another shot.';
@@ -169,6 +178,21 @@ document.getElementById('cameraSetting').onclick=()=>{
   defaultCameraMode=defaultCameraMode==='chase'?'cockpit':'chase';
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
 };
+
+const masterVolumeInput=document.getElementById('masterVolume');
+const masterVolumeValue=document.getElementById('masterVolumeValue');
+masterVolumeInput.value=String(initialVolume);
+masterVolumeValue.textContent=initialVolume+'%';
+masterVolumeInput.addEventListener('input',()=>{
+  const value=Number(masterVolumeInput.value);
+  audio.setVolume(value/100);
+  masterVolumeValue.textContent=value+'%';
+  localStorage.setItem('apexMasterVolume',String(value));
+});
+document.addEventListener('pointerdown',()=>audio.unlock(),{once:true});
+document.addEventListener('click',(event)=>{
+  if(event.target.closest?.('button')) audio.playUI();
+});
 function curveAt(d){return Math.sin(d*.0009)*4.8+Math.sin(d*.00033)*2.3}
 const clamp=THREE.MathUtils.clamp;
 const input = createInputManager({
@@ -200,6 +224,11 @@ function animate(now){
   if(gameState==='countdown'){
     countdownRemaining-=dt;
     const count=Math.ceil(countdownRemaining);
+    if(count!==lastCountdownCue){
+      lastCountdownCue=count;
+      if(count>0) audio.playCountdown(count);
+      else audio.playGo();
+    }
     document.getElementById('countdown').textContent=count>0?String(count):'GO!';
     if(countdownRemaining<=0){
       gameState='playing';running=true;document.getElementById('overlay').style.display='none';
@@ -281,6 +310,8 @@ function animate(now){
   document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
   document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
   
+
+  audio.update({dt,speed,throttle,boosting,handbrake,lateralVelocity,active:gameState==='playing'});
 
   // CameraController owns chase and cockpit camera behavior.
   cameraController.update({ dt, mode: cameraMode, speed, steerAngle });

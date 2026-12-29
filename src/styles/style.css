@@ -44,3 +44,10 @@
 .reward-stats strong{display:block;font-size:25px;color:#f3b65c}
 .reward-stats span{display:block;font-size:9px;letter-spacing:.16em;color:#9fb5c0;margin-top:5px}
 @media(max-width:560px){.reward-stats{gap:18px;padding:13px 12px}.reward-stats strong{font-size:21px}.garage-wallet{margin-top:7px}}
+
+
+/* Audio settings */
+.volume-control{display:flex;align-items:center;gap:12px;min-width:180px}
+.volume-control input{width:132px;accent-color:#eab66d;cursor:pointer}
+.volume-control strong{min-width:34px;text-align:right;color:#f3b65c;font-size:12px;letter-spacing:.06em}
+@media(max-width:420px){.volume-control{min-width:150px;gap:8px}.volume-control input{width:105px}}
