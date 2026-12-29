@@ -100,7 +100,11 @@ export function updateRivalFleet({ bots, elapsed, dt, distance, curveAt }) {
 }
 
 export function getRacePosition(distance, bots) {
-  const standings = [{ progress: distance }, ...bots.map((bot) => ({ progress: bot.progressKm }))]
-    .sort((a, b) => b.progress - a.progress);
-  return standings.findIndex((entry) => entry.progress === distance) + 1;
+  let position = 1;
+
+  for (const bot of bots) {
+    if (bot.progressKm > distance) position += 1;
+  }
+
+  return position;
 }
