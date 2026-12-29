@@ -36,7 +36,7 @@ test('projection returns the position a point was made from', () => {
 
 test('car accelerates, brakes to a stop and then reverses', () => {
   const state = drive(createVehicleState(), { throttle: true }, 12);
-  assert.ok(state.speed > 180 && state.speed <= 225, `speed ${state.speed}`);
+  assert.ok(state.speed > 120 && state.speed <= configFor().maxForwardSpeed, `speed ${state.speed}`);
   drive(state, { brake: true }, 2.6);
   assert.ok(state.speed < 5, `still ${state.speed}`);
   drive(state, { brake: true }, 3);
@@ -70,7 +70,7 @@ test('handbrake starts a drift that charges boost and is recoverable', () => {
 });
 
 test('walls contain the car at any speed and angle', () => {
-  for (const kmh of [60, 150, 270]) {
+  for (const kmh of [60, 150, 330]) {
     for (const angle of [0.2, 0.8, 1.5]) {
       const start = track.pointAt(60, 0);
       const state = createVehicleState({ ...start, heading: start.heading - angle });

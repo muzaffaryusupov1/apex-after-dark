@@ -28,8 +28,9 @@ export function applyTuning(config, levels = {}) {
   };
 }
 
-// Rivals answer part of the player's advantage, so races stay close but upgrades still pay off.
+// Rivals wait for slower cars and answer part of a faster one's advantage, so races stay close
+// but a better car still pays off. The cap keeps ordinary rivals at believable speeds.
 export function rivalPaceFor(config) {
-  const index = (0.5 * config.grip) / 5.6 + (0.3 * config.acceleration) / 36 + (0.2 * config.maxForwardSpeed) / 225;
-  return 1 + Math.max(0, index - 1) * 0.25;
+  const index = (0.4 * config.grip) / 5.7 + (0.3 * config.acceleration) / 23 + (0.3 * config.maxForwardSpeed) / 175;
+  return Math.min(1.07, 1 + (index - 1) * (index < 1 ? 0.8 : 0.3));
 }

@@ -47,7 +47,8 @@ const particles = createParticles(THREE, scene);
 const launchTimer = createLaunchTimer();
 const minimap = createMinimap(get('minimap'), track);
 
-const BEST_TIME_KEY = 'apexBestTime:' + track.id;
+// v2: records from before cars got realistic speeds cannot be beaten any more.
+const BEST_TIME_KEY = 'apexBestTime:v2:' + track.id;
 let gameState = 'menu';
 let cameraMode = 'chase';
 let defaultCameraMode = 'chase';
@@ -67,6 +68,10 @@ function resetRace() {
   race.reset();
   particles.clear();
   cameraController.snap(race.player);
+}
+
+if (economy.refund > 0) {
+  setText('menuNotice', 'Eski mashinalar garajdan olindi. Hisobingizga ' + formatMoney(economy.refund) + ' qaytdi.');
 }
 
 function showMainMenu() {

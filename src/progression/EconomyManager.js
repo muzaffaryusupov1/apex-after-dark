@@ -1,3 +1,4 @@
+import { RETIRED_VEHICLES } from '../vehicle/VehicleCatalog.js';
 import { MAX_UPGRADE_LEVEL, PAINT_COLORS, PAINT_PRICE, UPGRADES, upgradePrice } from '../vehicle/Tuning.js';
 
 const STORAGE_KEY = 'apexSaveV1';
@@ -27,12 +28,26 @@ export function createEconomyManager(catalog) {
   }
 
   save.credits = Number.isFinite(save.credits) ? Math.max(0, Math.floor(save.credits)) : STARTING_CREDITS;
+
+  // Removed cars are paid back together with everything spent on them.
+  let refund = 0;
+  for (const id of Array.isArray(save.ownedVehicleIds) ? new Set(save.ownedVehicleIds) : []) {
+    if (!Object.hasOwn(RETIRED_VEHICLES, id)) continue;
+    refund += RETIRED_VEHICLES[id];
+    const { levels, paint } = save.tuning?.[id] || {};
+    for (const upgrade of UPGRADES) {
+      for (let level = 0; level < Math.min(MAX_UPGRADE_LEVEL, Number(levels?.[upgrade.id]) || 0); level++) refund += upgradePrice(level);
+    }
+    if (PAINT_COLORS.includes(paint)) refund += PAINT_PRICE;
+  }
+  save.credits += refund;
+
   save.ownedVehicleIds = Array.isArray(save.ownedVehicleIds)
     ? [...new Set(save.ownedVehicleIds.filter((id) => validIds.has(id)))]
     : [catalog[0].id];
   if (!save.ownedVehicleIds.includes(catalog[0].id)) save.ownedVehicleIds.unshift(catalog[0].id);
   if (!validIds.has(save.selectedVehicleId) || !save.ownedVehicleIds.includes(save.selectedVehicleId)) {
-    save.selectedVehicleId = save.ownedVehicleIds[0];
+    save.selectedVehicleId = save.ownedVehicleIds.at(-1);
   }
   save.racesCompleted = Number.isFinite(save.racesCompleted) ? Math.max(0, Math.floor(save.racesCompleted)) : 0;
 
@@ -130,5 +145,5 @@ export function createEconomyManager(catalog) {
 
   persist();
 
-  return { getState, isOwned, purchase, selectVehicle, awardRaceReward, getTuning, buyUpgrade, buyPaint };
+  return { refund, getState, isOwned, purchase, selectVehicle, awardRaceReward, getTuning, buyUpgrade, buyPaint };
 }

@@ -4,9 +4,9 @@ const KMH = 3.6;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export const RIVAL_PROFILES = [
-  { vehicleId: 'laseta', color: 0x176f9d, topSpeed: 214, acceleration: 34, cornering: 15.5, lane: -2.6 },
-  { vehicleId: 'neksa', color: 0x15181c, topSpeed: 208, acceleration: 33, cornering: 14.2, lane: 2.6 },
-  { vehicleId: 'damaska', color: 0xf2f3f5, topSpeed: 202, acceleration: 31, cornering: 13.2, lane: -1.4 }
+  { vehicleId: 'laseta', color: 0x176f9d, topSpeed: 176, acceleration: 22, cornering: 14.8, lane: -2.6 },
+  { vehicleId: 'neksa', color: 0x15181c, topSpeed: 167, acceleration: 21, cornering: 14, lane: 2.6 },
+  { vehicleId: 'damaska', color: 0xf2f3f5, topSpeed: 156, acceleration: 20, cornering: 13.8, lane: -1.4 }
 ];
 
 // Corner limits plus a backward pass, so rivals brake before a corner and not inside it.

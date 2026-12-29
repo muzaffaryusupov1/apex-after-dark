@@ -1,10 +1,11 @@
+// Defaults; VehicleCatalog.js overrides most of them for each car.
 // Speeds are km/h; acceleration, braking and drag are km/h per second.
 export const VEHICLE_CONFIG = {
-  maxForwardSpeed: 225,
-  maxBoostSpeed: 270,
+  maxForwardSpeed: 175,
+  maxBoostSpeed: 200,
   maxReverseSpeed: 38,
-  acceleration: 36,
-  boostAcceleration: 58,
+  acceleration: 23,
+  boostAcceleration: 38,
   braking: 95,
   reverseAcceleration: 24,
   boostDrain: 27,

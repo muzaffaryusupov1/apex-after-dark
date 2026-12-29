@@ -95,6 +95,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   font-weight: 800;
 }
 .main-menu #start:hover { background: var(--gold-light); color: #131a24; }
+#menuNotice { margin-bottom: 6px; color: var(--gold-light); }
+#menuNotice:empty { display: none; }
 .menu-stats { display: flex; gap: clamp(20px, 4vw, 48px); text-shadow: 0 1px 8px #0b1220; }
 .menu-stats dt { color: var(--muted); font-size: 15px; }
 .menu-stats dd { font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }

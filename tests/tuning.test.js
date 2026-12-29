@@ -38,27 +38,38 @@ test('brake and nitro upgrades work', () => {
 });
 
 test('economy: upgrades cost money, stop at the maximum and survive a reload', () => {
-  fakeStorage({ credits: 2100, ownedVehicleIds: ['neksa', 'apex-gt'], selectedVehicleId: 'apex-gt', racesCompleted: 2 });
+  fakeStorage({ credits: 2100, ownedVehicleIds: ['damaska', 'neksa'], selectedVehicleId: 'neksa', racesCompleted: 2 });
   const economy = createEconomyManager(VEHICLE_CATALOG);
-  for (let i = 0; i < 3; i++) assert.ok(economy.buyUpgrade('apex-gt', 'engine').success);
+  for (let i = 0; i < 3; i++) assert.ok(economy.buyUpgrade('neksa', 'engine').success);
   assert.equal(economy.getState().credits, 200);
-  assert.equal(economy.buyUpgrade('apex-gt', 'engine').reason, 'max-level');
-  assert.deepEqual(economy.buyUpgrade('apex-gt', 'tires'), { success: false, reason: 'insufficient-funds', missing: 100 });
-  assert.equal(economy.buyUpgrade('bmw-m5', 'engine').success, false, 'not owned');
-  assert.ok(economy.buyPaint('apex-gt', PAINT_COLORS[1]).success);
-  assert.equal(economy.buyPaint('apex-gt', PAINT_COLORS[1]).success, false);
+  assert.equal(economy.buyUpgrade('neksa', 'engine').reason, 'max-level');
+  assert.deepEqual(economy.buyUpgrade('neksa', 'tires'), { success: false, reason: 'insufficient-funds', missing: 100 });
+  assert.equal(economy.buyUpgrade('boron', 'engine').success, false, 'not owned');
+  assert.ok(economy.buyPaint('neksa', PAINT_COLORS[1]).success);
+  assert.equal(economy.buyPaint('neksa', PAINT_COLORS[1]).success, false);
   const reloaded = createEconomyManager(VEHICLE_CATALOG);
   assert.equal(reloaded.getState().credits, 50);
-  assert.equal(reloaded.getTuning('apex-gt').levels.engine, 3);
-  assert.equal(reloaded.getTuning('apex-gt').paint, PAINT_COLORS[1]);
+  assert.equal(reloaded.getTuning('neksa').levels.engine, 3);
+  assert.equal(reloaded.getTuning('neksa').paint, PAINT_COLORS[1]);
 });
 
 test('economy: broken tuning data is repaired and a newly bought car can be tuned', () => {
-  fakeStorage({ credits: 9000, ownedVehicleIds: ['neksa', 'apex-gt'], selectedVehicleId: 'apex-gt', tuning: { 'apex-gt': { levels: { engine: 99, tires: 'x' }, paint: 5 } } });
+  fakeStorage({ credits: 9000, ownedVehicleIds: ['damaska', 'neksa'], selectedVehicleId: 'neksa', tuning: { 'neksa': { levels: { engine: 99, tires: 'x' }, paint: 5 } } });
   const economy = createEconomyManager(VEHICLE_CATALOG);
-  assert.deepEqual(economy.getTuning('apex-gt'), { levels: { engine: 3, tires: 0, brakes: 0, nitro: 0 }, paint: null });
-  economy.purchase('nightfall-r');
-  assert.ok(economy.buyUpgrade('nightfall-r', 'tires').success);
+  assert.deepEqual(economy.getTuning('neksa'), { levels: { engine: 3, tires: 0, brakes: 0, nitro: 0 }, paint: null });
+  economy.purchase('laseta');
+  assert.ok(economy.buyUpgrade('laseta', 'tires').success);
+});
+
+test('economy: removed cars are refunded once with their upgrades', () => {
+  fakeStorage({ credits: 100, ownedVehicleIds: ['neksa', 'bmw-m5'], selectedVehicleId: 'bmw-m5', tuning: { 'bmw-m5': { levels: { engine: 2 }, paint: PAINT_COLORS[0] } } });
+  const economy = createEconomyManager(VEHICLE_CATALOG);
+  assert.equal(economy.refund, 4800 + 300 + 600 + 150);
+  assert.equal(economy.getState().credits, 100 + economy.refund);
+  assert.equal(economy.getState().selectedVehicleId, 'neksa');
+  const reloaded = createEconomyManager(VEHICLE_CATALOG);
+  assert.equal(reloaded.refund, 0);
+  assert.equal(reloaded.getState().credits, 100 + economy.refund);
 });
 
 test('slipstream needs a car close ahead in the same line', () => {

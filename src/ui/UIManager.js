@@ -59,7 +59,7 @@ export function createUIManager() {
     setText('driveState', getDriveState(race));
     get('driveState').classList.toggle('warning', race.wrongWay);
     get('raceProgressFill').style.width = progress * 100 + '%';
-    get('meter').style.width = Math.min(100, (speed / 270) * 100) + '%';
+    get('meter').style.width = Math.min(100, (speed / 320) * 100) + '%';
     get('boostMeter').style.width = race.player.boost + '%';
   }
 
