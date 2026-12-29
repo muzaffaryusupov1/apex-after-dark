@@ -11,7 +11,11 @@ import { createUIManager } from './ui/UIManager.js';
 import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
 import { createAudioManager } from './audio/AudioManager.js';
-const { scene, camera, renderer, segments } = createWorld(THREE);
+import { createGraphicsManager } from './graphics/GraphicsManager.js';
+const { scene, camera, renderer, segments, shadowLight } = createWorld(THREE);
+const graphics = createGraphicsManager({ renderer, shadowLight });
+const savedGraphicsQuality = localStorage.getItem('apexGraphicsQuality') || 'medium';
+const initialGraphicsQuality = graphics.setQuality(savedGraphicsQuality);
 const economy = createEconomyManager(VEHICLE_CATALOG);
 const audio = createAudioManager();
 const storedVolume = Number(localStorage.getItem('apexMasterVolume') ?? 55);
@@ -174,6 +178,13 @@ document.getElementById('mainMenuButton').onclick=reset;
 document.getElementById('openSettings').onclick=openSettings;
 document.getElementById('pauseSettings').onclick=openSettings;
 document.getElementById('settingsBack').onclick=closeSettings;
+const graphicsQualityInput = document.getElementById('graphicsQuality');
+graphicsQualityInput.value = initialGraphicsQuality;
+graphicsQualityInput.addEventListener('change', () => {
+  const quality = graphics.setQuality(graphicsQualityInput.value);
+  graphicsQualityInput.value = quality;
+  localStorage.setItem('apexGraphicsQuality', quality);
+});
 document.getElementById('cameraSetting').onclick=()=>{
   defaultCameraMode=defaultCameraMode==='chase'?'cockpit':'chase';
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();

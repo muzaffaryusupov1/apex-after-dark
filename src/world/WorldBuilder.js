@@ -130,5 +130,5 @@ export function createWorld(THREE) {
     }
   }
 
-  return { scene, camera, renderer, segments };
+  return { scene, camera, renderer, segments, shadowLight: moon };
 }
