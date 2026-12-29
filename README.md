@@ -1,6 +1,6 @@
 # APEX: AFTER DARK
 
-A browser-based 3D street-racing prototype built with Three.js and Vite.
+A browser-based 3D street-racing prototype built with Three.js, vanilla JavaScript ES modules, and Vite.
 
 ## Requirements
 
@@ -23,16 +23,19 @@ npm run preview
 
 Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `npm run build`, and `dist` as the output directory.
 
-## Source layout
+## Source architecture
 
-- `index.html` — HTML entry point
-- `src/main.js` — current game runtime; retained together for the safe first migration
-- `src/styles/` — game styles
-- `src/core/` — game lifecycle and shared state
-- `src/vehicle/` — vehicle construction and handling
-- `src/camera/` — chase and cockpit cameras
-- `src/race/` — race flow and AI rivals
-- `src/ui/` — menus and HUD
-- `src/world/` — Three.js scene and environment
+- `index.html` — HTML entry point and HUD/menu markup
+- `src/main.js` — application composition, game loop, and high-level game flow
+- `src/world/WorldBuilder.js` — Three.js scene, road, lighting, and roadside environment
+- `src/vehicle/VehicleFactory.js` — player car mesh construction
+- `src/vehicle/VehicleConfig.js` — centralized vehicle tuning values
+- `src/vehicle/VehicleController.js` — acceleration, braking, steering, grip, drift, and boost physics
+- `src/input/InputManager.js` — keyboard and touch controls
+- `src/camera/CameraController.js` — chase and cockpit camera behavior
+- `src/race/RaceManager.js` — rival car creation, AI progression, standings, and finish gate
+- `src/ui/UIManager.js` — overlay, camera labels, and race HUD updates
+- `src/styles/style.css` — game interface styling
+- `src/core/` — reserved for future game lifecycle/state modules
 
-The feature folders are prepared for incremental extraction from `main.js`. This staged approach preserves the working prototype while reducing the risk of changing several tightly coupled gameplay systems at once.
+The project uses Three.js directly; React is not part of the runtime. `main.js` intentionally remains the composition layer that connects these modules and coordinates the current gameplay loop.
