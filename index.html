@@ -21,7 +21,23 @@
     <div class="eyebrow">APEX MOTORSPORT · SHOWROOM</div>
     <h1>THE GARAGE</h1>
     <p>Your machine. Your identity. Your road.</p>
-    <div class="garage-caption"><span>FEATURED VEHICLE</span><strong>APEX GT · CONCEPT</strong><small>VEHICLE SELECTION COMING IN THE NEXT UPDATE</small></div>
+    <div class="garage-vehicle-info">
+      <div class="garage-category" id="garageCategory">STREET COUPE</div>
+      <strong id="garageVehicleName">APEX GT</strong>
+      <div class="garage-vehicle-count" id="garageVehicleCount">01 / 03</div>
+    </div>
+    <div class="garage-stats">
+      <div><span>TOP SPEED</span><div class="garage-stat-track"><i id="statSpeed"></i></div></div>
+      <div><span>ACCELERATION</span><div class="garage-stat-track"><i id="statAcceleration"></i></div></div>
+      <div><span>HANDLING</span><div class="garage-stat-track"><i id="statHandling"></i></div></div>
+      <div><span>BRAKING</span><div class="garage-stat-track"><i id="statBraking"></i></div></div>
+    </div>
+    <div class="garage-controls">
+      <button class="secondary garage-arrow" id="garagePrevious" aria-label="Previous vehicle">‹</button>
+      <button id="garageSelect">SELECT VEHICLE</button>
+      <button class="secondary garage-arrow" id="garageNext" aria-label="Next vehicle">›</button>
+    </div>
+    <p class="garage-selected" id="garageSelectedStatus">CURRENTLY SELECTED</p>
     <div class="menu-actions"><button class="secondary" id="garageBack">BACK TO MENU</button></div>
   </div>
   <div class="panel hidden" id="pauseMenu">
