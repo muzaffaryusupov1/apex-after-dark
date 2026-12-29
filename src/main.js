@@ -209,6 +209,7 @@ document.addEventListener('click',(event)=>{
 function curveAt(d){return Math.sin(d*.0009)*4.8+Math.sin(d*.00033)*2.3}
 const clamp=THREE.MathUtils.clamp;
 const input = createInputManager({
+  onFocusLost: pauseGame,
   onPause: () => {
     if (gameState === 'playing') pauseGame();
     else if (gameState === 'paused') resumeGame();

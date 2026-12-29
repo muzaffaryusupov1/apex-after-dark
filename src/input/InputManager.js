@@ -1,4 +1,4 @@
-export function createInputManager({ onPause, onResume, onRestart, onCameraToggle, leftButton, rightButton }) {
+export function createInputManager({ onPause, onFocusLost, onResume, onRestart, onCameraToggle, leftButton, rightButton }) {
   const keys = Object.create(null);
   let steerTouch = 0;
 
@@ -37,7 +37,7 @@ export function createInputManager({ onPause, onResume, onRestart, onCameraToggl
 
   function handleWindowBlur() {
     clearControls();
-    onPause?.();
+    onFocusLost?.();
   }
 
   function handleVisibilityChange() {
