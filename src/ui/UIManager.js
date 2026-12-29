@@ -5,6 +5,7 @@ export function createUIManager() {
 
   function setOverlayPanel(panelId) {
     get('overlay').style.display = 'grid';
+    get('overlay').classList.toggle('garage-mode', panelId === 'garagePanel');
     for (const id of OVERLAY_PANELS) {
       get(id).classList.toggle('hidden', id !== panelId);
     }
