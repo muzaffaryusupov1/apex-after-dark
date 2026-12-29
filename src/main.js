@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131d);scene.fog=new THREE.FogExp2(0x08131d,.012);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);camera.position.set(0,5.3,11);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -98,21 +99,7 @@ const keys={};addEventListener('keydown',e=>{
 let steerTouch=0;document.getElementById('left').onpointerdown=()=>steerTouch=-1;document.getElementById('right').onpointerdown=()=>steerTouch=1;for(let id of ['left','right'])document.getElementById(id).onpointerup=()=>steerTouch=0;
 
 // Vehicle tuning: centralized values make future handling iterations easier.
-const VEHICLE_CONFIG={
-  maxForwardSpeed:225,
-  maxReverseSpeed:38,
-  acceleration:36,
-  boostAcceleration:58,
-  braking:112,
-  reverseAcceleration:18,
-  coastDrag:5.5,
-  rollingDrag:0.035,
-  steeringAngle:0.72,
-  steeringResponse:10.5,
-  grip:5.6,
-  handbrakeGrip:1.25,
-  offRoadDrag:48
-};
+
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
 
