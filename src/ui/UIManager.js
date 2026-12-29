@@ -1,4 +1,4 @@
-const OVERLAY_PANELS = ['mainMenu', 'pauseMenu', 'settingsMenu', 'countdownPanel', 'resultsMenu'];
+const OVERLAY_PANELS = ['mainMenu', 'pauseMenu', 'settingsMenu', 'countdownPanel', 'resultsMenu', 'garagePanel'];
 
 export function createUIManager() {
   const get = (id) => document.getElementById(id);
