@@ -157,7 +157,7 @@ const VEHICLE_CONFIG={
 };
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
-document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
+
 function setOverlayPanel(panelId){
   document.getElementById('overlay').style.display='grid';
   for(const id of ['mainMenu','pauseMenu','settingsMenu','countdownPanel','resultsMenu'])document.getElementById(id).classList.toggle('hidden',id!==panelId);
@@ -187,7 +187,10 @@ function startCountdown(restart=false){
     racePosition=1;lastCheckpoint=0;
     bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
     document.getElementById('raceProgress').style.opacity='1';
+    document.getElementById('raceProgressFill').style.width='0%';
     document.getElementById('checkpointStatus').style.opacity='1';
+    document.getElementById('checkpointStatus').textContent='CHECKPOINT 0 / 6';
+    finishGate.visible=false;
     car.position.set(0,0,3.3);car.rotation.set(0,0,0);
   }
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
@@ -338,7 +341,7 @@ function animate(now){
   document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
   document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
   document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
-  document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
+  
 
   // Dual camera system: smooth chase view and car-relative cockpit view.
   const speedAbs=Math.abs(speed);
