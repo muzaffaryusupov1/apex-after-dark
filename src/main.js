@@ -55,7 +55,7 @@ function startCountdown(restart=false){
     racePosition=1;lastCheckpoint=0;
     bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
     document.getElementById('raceProgress').style.opacity='1';
-    document.getElementById('raceProgressFill').style.width='0%';
+    ui.setRaceProgress(0);
     document.getElementById('checkpointStatus').style.opacity='1';
     document.getElementById('checkpointStatus').textContent='CHECKPOINT 0 / 6';
     finishGate.visible=false;
@@ -190,14 +190,17 @@ function animate(now){
     // Rival AI progression and live race position are handled by RaceManager.
     updateRivalFleet({ bots, elapsed, dt, distance, curveAt });
     racePosition = getRacePosition(distance, bots);
-    document.getElementById('position').textContent=racePosition+' / 4';
-    document.getElementById('raceDistance').innerHTML=distance.toFixed(2)+' <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';
-    document.getElementById('raceProgressFill').style.width=(clamp(distance/RACE_CONFIG.distanceKm,0,1)*100)+'%';
+    ui.updateRaceHUD({
+      position: racePosition,
+      distance,
+      totalDistance: RACE_CONFIG.distanceKm,
+      progress: clamp(distance / RACE_CONFIG.distanceKm, 0, 1) * 100,
+      elapsed
+    });
     const checkpoint=Math.min(6,Math.floor(distance/RACE_CONFIG.checkpointKm));
     if(checkpoint>lastCheckpoint){
       lastCheckpoint=checkpoint;
-      const status=document.getElementById('checkpointStatus');
-      status.textContent=checkpoint>=6?'FINAL SECTOR':'CHECKPOINT '+checkpoint+' / 6';
+      ui.setCheckpoint(checkpoint);
     }
     const remaining=RACE_CONFIG.distanceKm-distance;
     finishGate.visible=remaining<=.45&&remaining>=-.01;
