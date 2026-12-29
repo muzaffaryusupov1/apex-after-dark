@@ -245,7 +245,11 @@ const input = createInputManager({
     updateCameraSetting();
   },
   leftButton: document.getElementById('left'),
-  rightButton: document.getElementById('right')
+  rightButton: document.getElementById('right'),
+  throttleButton: document.getElementById('throttle'),
+  brakeButton: document.getElementById('brake'),
+  boostButton: document.getElementById('boost'),
+  handbrakeButton: document.getElementById('handbrake')
 });
 
 function animate(now){
