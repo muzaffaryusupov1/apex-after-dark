@@ -1,6 +1,25 @@
-export function createInputManager({ onPause, onFocusLost, onResume, onRestart, onCameraToggle, leftButton, rightButton }) {
+export function createInputManager({
+  onPause,
+  onFocusLost,
+  onResume,
+  onRestart,
+  onCameraToggle,
+  leftButton,
+  rightButton,
+  throttleButton,
+  brakeButton,
+  boostButton,
+  handbrakeButton
+}) {
   const keys = Object.create(null);
-  let steerTouch = 0;
+  const touch = {
+    left: false,
+    right: false,
+    throttle: false,
+    brake: false,
+    boost: false,
+    handbrake: false
+  };
 
   function getGameKey(event) {
     if (event.code && event.code.startsWith('Key')) return event.code.slice(3).toLowerCase();
@@ -15,15 +34,9 @@ export function createInputManager({ onPause, onFocusLost, onResume, onRestart, 
       event.preventDefault();
     }
 
-    if (key === 'escape' && !event.repeat) {
-      onPause?.();
-    }
-    if (key === 'r' && !event.repeat) {
-      onRestart?.();
-    }
-    if (event.code === 'KeyC' && !event.repeat) {
-      onCameraToggle?.();
-    }
+    if (key === 'escape' && !event.repeat) onPause?.();
+    if (key === 'r' && !event.repeat) onRestart?.();
+    if (event.code === 'KeyC' && !event.repeat) onCameraToggle?.();
   }
 
   function handleKeyUp(event) {
@@ -32,7 +45,7 @@ export function createInputManager({ onPause, onFocusLost, onResume, onRestart, 
 
   function clearControls() {
     for (const key of Object.keys(keys)) keys[key] = false;
-    steerTouch = 0;
+    for (const key of Object.keys(touch)) touch[key] = false;
   }
 
   function handleWindowBlur() {
@@ -44,40 +57,70 @@ export function createInputManager({ onPause, onFocusLost, onResume, onRestart, 
     if (document.hidden) handleWindowBlur();
   }
 
-  function bindTouchButton(button, direction) {
+  function bindTouchButton(button, control) {
     if (!button) return;
-    button.addEventListener('pointerdown', (event) => {
+
+    const press = (event) => {
       event.preventDefault();
-      steerTouch = direction;
+      touch[control] = true;
+      button.classList.add('is-pressed');
       button.setPointerCapture?.(event.pointerId);
-    });
-    const release = () => {
-      if (steerTouch === direction) steerTouch = 0;
     };
+
+    const release = (event) => {
+      event?.preventDefault?.();
+      touch[control] = false;
+      button.classList.remove('is-pressed');
+    };
+
+    button.addEventListener('pointerdown', press);
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
     button.addEventListener('lostpointercapture', release);
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    return () => {
+      button.removeEventListener('pointerdown', press);
+      button.removeEventListener('pointerup', release);
+      button.removeEventListener('pointercancel', release);
+      button.removeEventListener('lostpointercapture', release);
+    };
   }
+
+  const unbindTouch = [
+    bindTouchButton(leftButton, 'left'),
+    bindTouchButton(rightButton, 'right'),
+    bindTouchButton(throttleButton, 'throttle'),
+    bindTouchButton(brakeButton, 'brake'),
+    bindTouchButton(boostButton, 'boost'),
+    bindTouchButton(handbrakeButton, 'handbrake')
+  ].filter(Boolean);
 
   addEventListener('keydown', handleKeyDown);
   addEventListener('keyup', handleKeyUp);
   addEventListener('blur', handleWindowBlur);
   document.addEventListener('visibilitychange', handleVisibilityChange);
-  bindTouchButton(leftButton, -1);
-  bindTouchButton(rightButton, 1);
 
   return {
     keys,
-    getThrottle: () => Boolean(keys.w || keys.arrowup),
-    getBrake: () => Boolean(keys.s || keys.arrowdown),
-    getHandbrake: () => Boolean(keys[' ']),
-    getBoosting: (boost, speed) => Boolean(keys.shift && boost > 0 && (keys.w || keys.arrowup) && speed >= 0),
-    getSteerInput: () => (((keys.a || keys.arrowleft) ? -1 : 0) + ((keys.d || keys.arrowright) ? 1 : 0)) || steerTouch,
+    getThrottle: () => Boolean(keys.w || keys.arrowup || touch.throttle),
+    getBrake: () => Boolean(keys.s || keys.arrowdown || touch.brake),
+    getHandbrake: () => Boolean(keys[' '] || touch.handbrake),
+    getBoosting: (boostAmount, speed) => Boolean(
+      boostAmount > 0 &&
+      speed >= 0 &&
+      (keys.shift || touch.boost) &&
+      (keys.w || keys.arrowup || touch.throttle)
+    ),
+    getSteerInput: () =>
+      ((keys.a || keys.arrowleft || touch.left) ? -1 : 0) +
+      ((keys.d || keys.arrowright || touch.right) ? 1 : 0),
     destroy() {
       removeEventListener('keydown', handleKeyDown);
       removeEventListener('keyup', handleKeyUp);
       removeEventListener('blur', handleWindowBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      unbindTouch.forEach((unbind) => unbind());
       clearControls();
     }
   };
