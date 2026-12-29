@@ -1,6 +1,6 @@
-import { createPlayerCar } from '../vehicle/VehicleFactory.js';
+import { createPlayerCar, updatePlayerCar } from '../vehicle/VehicleFactory.js';
 
-export function createGarageScene(THREE) {
+export function createGarageScene(THREE, initialVehicle) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080d14);
   scene.fog = new THREE.Fog(0x080d14, 18, 55);
@@ -64,7 +64,7 @@ export function createGarageScene(THREE) {
     scene.add(strip);
   }
 
-  const { car } = createPlayerCar(THREE, scene);
+  const { car } = createPlayerCar(THREE, scene, initialVehicle);
   car.position.set(0, 0.2, 0);
   car.rotation.y = Math.PI * 0.16;
 
@@ -72,6 +72,9 @@ export function createGarageScene(THREE) {
     scene,
     camera,
     car,
+    setVehicle(vehicle) {
+      updatePlayerCar(THREE, car, vehicle);
+    },
     update(dt) {
       car.rotation.y += dt * 0.16;
     }
