@@ -142,6 +142,8 @@ function resumeGame(){
 function reset(){
   showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
   racePosition=1;lastCheckpoint=0;bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
+  finishGate.visible=false;
+  ui.setRaceProgress(0);
   document.getElementById('raceProgress').style.opacity='0';document.getElementById('checkpointStatus').style.opacity='0';
   car.position.set(0,0,3.3);car.rotation.set(0,0,0);
 }

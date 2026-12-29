@@ -30,6 +30,20 @@ export function createInputManager({ onPause, onResume, onRestart, onCameraToggl
     keys[getGameKey(event)] = false;
   }
 
+  function clearControls() {
+    for (const key of Object.keys(keys)) keys[key] = false;
+    steerTouch = 0;
+  }
+
+  function handleWindowBlur() {
+    clearControls();
+    onPause?.();
+  }
+
+  function handleVisibilityChange() {
+    if (document.hidden) handleWindowBlur();
+  }
+
   function bindTouchButton(button, direction) {
     if (!button) return;
     button.addEventListener('pointerdown', (event) => {
@@ -47,6 +61,8 @@ export function createInputManager({ onPause, onResume, onRestart, onCameraToggl
 
   addEventListener('keydown', handleKeyDown);
   addEventListener('keyup', handleKeyUp);
+  addEventListener('blur', handleWindowBlur);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   bindTouchButton(leftButton, -1);
   bindTouchButton(rightButton, 1);
 
@@ -60,6 +76,9 @@ export function createInputManager({ onPause, onResume, onRestart, onCameraToggl
     destroy() {
       removeEventListener('keydown', handleKeyDown);
       removeEventListener('keyup', handleKeyUp);
+      removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearControls();
     }
   };
 }
