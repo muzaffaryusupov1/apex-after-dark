@@ -132,15 +132,23 @@ function startCountdown(restart=false){
   setOverlayPanel('countdownPanel');last=performance.now();
 }
 let pausedFromState='playing';
+let pausedCountdownRemaining=0;
 function pauseGame(){
   if(gameState!=='playing' && gameState!=='countdown')return;
   pausedFromState=gameState;
+  if(gameState==='countdown') pausedCountdownRemaining=Math.max(0,countdownRemaining);
   gameState='paused';running=false;setOverlayPanel('pauseMenu');
 }
 function resumeGame(){
   if(gameState!=='paused')return;
   gameState=pausedFromState;
   running=gameState==='playing';
+  if(gameState==='countdown'){
+    countdownRemaining=pausedCountdownRemaining;
+    lastCountdownCue=Math.ceil(countdownRemaining);
+    document.getElementById('countdown').textContent=String(Math.max(1,lastCountdownCue));
+    if(lastCountdownCue>0) audio.playCountdown(lastCountdownCue);
+  }
   document.getElementById('overlay').style.display='none';
   last=performance.now();
 }
