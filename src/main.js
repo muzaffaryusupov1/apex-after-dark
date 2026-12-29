@@ -7,8 +7,10 @@ import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
 import { createRivalFleet, createFinishGate, updateRivalFleet, getRacePosition } from './race/RaceManager.js';
 import { createUIManager } from './ui/UIManager.js';
+import { createGarageScene } from './garage/GarageScene.js';
 const { scene, camera, renderer, segments } = createWorld(THREE);
 const { car, wheels } = createPlayerCar(THREE, scene);
+const garage = createGarageScene(THREE);
 const bots = createRivalFleet(THREE, scene);
 const finishGate = createFinishGate(THREE, scene);
 let cameraMode='chase';
@@ -38,6 +40,11 @@ function showMainMenu(){
   gameState='menu';running=false;setOverlayPanel('mainMenu');
   document.getElementById('start').textContent='START DRIVE';
   updateCameraLabels();updateCameraSetting();
+}
+function openGarage(){
+  gameState='garage';
+  running=false;
+  setOverlayPanel('garagePanel');
 }
 function closeSettings(){
   if(gameState!=='settings')return;
@@ -90,6 +97,8 @@ function finishRace(){
   setOverlayPanel('resultsMenu');
 }
 document.getElementById('raceAgain').onclick=()=>startCountdown(true);
+document.getElementById('garageButton').onclick=openGarage;
+document.getElementById('garageBack').onclick=showMainMenu;
 document.getElementById('resultsMenuButton').onclick=reset;
 document.getElementById('start').onclick=()=>startCountdown(true);
 document.getElementById('resume').onclick=resumeGame;
@@ -109,6 +118,7 @@ const input = createInputManager({
     if (gameState === 'playing') pauseGame();
     else if (gameState === 'paused') resumeGame();
     else if (gameState === 'settings') closeSettings();
+    else if (gameState === 'garage') showMainMenu();
   },
   onRestart: () => {
     if (gameState === 'playing' || gameState === 'paused') startCountdown(true);
@@ -217,7 +227,12 @@ function animate(now){
   // CameraController owns chase and cockpit camera behavior.
   cameraController.update({ dt, mode: cameraMode, speed, steerAngle });
 
-  renderer.render(scene,camera);
+  if(gameState==='garage'){
+    garage.update(dt);
+    renderer.render(garage.scene,garage.camera);
+  }else{
+    renderer.render(scene,camera);
+  }
 }
 document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
 showMainMenu();
