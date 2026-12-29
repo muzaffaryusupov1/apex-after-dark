@@ -12,6 +12,7 @@ import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
 import { createAudioManager } from './audio/AudioManager.js';
 import { createGraphicsManager } from './graphics/GraphicsManager.js';
+import { createMobileDisplay } from './mobile/MobileDisplay.js';
 const { scene, camera, renderer, segments, shadowLight } = createWorld(THREE);
 const graphics = createGraphicsManager({ renderer, shadowLight });
 const savedGraphicsQuality = localStorage.getItem('apexGraphicsQuality') || 'medium';
@@ -47,6 +48,7 @@ function updateCameraLabels(){
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
 let lastHudUpdate=0;
+let mobileDisplay = null;
 
 const ui = createUIManager();
 const setOverlayPanel = ui.setOverlayPanel;
@@ -115,6 +117,7 @@ function openSettings(){
 }
 function startCountdown(restart=false){
   audio.unlock();
+  mobileDisplay?.enterImmersiveMode();
   if(restart){
     speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
     racePosition=1;lastCheckpoint=0;
@@ -361,6 +364,12 @@ function animate(now){
     renderer.render(scene,camera);
   }
 }
+mobileDisplay = createMobileDisplay({
+  promptElement: document.getElementById('rotatePrompt'),
+  enableButton: document.getElementById('enableLandscape'),
+  onPortrait: pauseGame
+});
+
 document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
 showMainMenu();
 document.getElementById('raceDistance').innerHTML='0.00 <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';

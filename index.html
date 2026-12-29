@@ -5,7 +5,17 @@
 <title>APEX — Night Run | Handling Update 03</title>
 <link rel="stylesheet" href="/src/styles/style.css">
 </head>
-<body><div id="raceProgress"><div id="raceProgressFill"></div></div><div id="checkpointStatus">CHECKPOINT 0 / 6</div>
+<body>
+<div id="rotatePrompt" class="rotate-prompt" hidden>
+  <div class="rotate-prompt-content">
+    <div class="rotate-device-icon" aria-hidden="true">↻</div>
+    <div class="rotate-eyebrow">APEX · MOBILE MODE</div>
+    <h2>TURN YOUR DEVICE</h2>
+    <p>For the best racing experience, rotate your phone to landscape.</p>
+    <button id="enableLandscape" type="button">TRY LANDSCAPE MODE</button>
+    <small>On some browsers, you may need to rotate your phone manually.</small>
+  </div>
+</div><div id="raceProgress"><div id="raceProgressFill"></div></div><div id="checkpointStatus">CHECKPOINT 0 / 6</div>
 <div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>POSITION</small><strong id="position">1 / 4</strong></div><div><small>RACE DISTANCE</small><strong id="raceDistance">0.0 <small>/ 3.0 KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
 <div id="mobile"><button id="left">◀</button><button id="right">▶</button></div>
 <div id="overlay">

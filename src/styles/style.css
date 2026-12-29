@@ -289,3 +289,93 @@ button {
   }
 }
 
+
+
+/* Mobile immersive mode */
+.rotate-prompt[hidden] {
+  display: none !important;
+}
+
+.rotate-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at center, #172936 0%, #071019 72%);
+  text-align: center;
+}
+
+.rotate-prompt-content {
+  width: min(100%, 390px);
+}
+
+.rotate-device-icon {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 24px;
+  border: 1px solid #eab66d88;
+  border-radius: 22px;
+  color: #f3b65c;
+  font-size: 48px;
+  line-height: 1;
+  transform: rotate(-45deg);
+  box-shadow: 0 0 40px #eab66d18;
+}
+
+.rotate-eyebrow {
+  color: #eab66d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .32em;
+}
+
+.rotate-prompt h2 {
+  margin: 14px 0 10px;
+  color: #f4f7f8;
+  font-size: clamp(25px, 7vw, 36px);
+  letter-spacing: .08em;
+}
+
+.rotate-prompt p {
+  max-width: 300px;
+  margin: 0 auto;
+  color: #a9bac2;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.rotate-prompt button {
+  min-height: 50px;
+  margin-top: 25px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 2px;
+  background: #e8ad5c;
+  color: #101820;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .16em;
+}
+
+.rotate-prompt button:focus-visible {
+  outline: 2px solid #ffd08a;
+  outline-offset: 4px;
+}
+
+.rotate-prompt small {
+  display: block;
+  margin-top: 18px;
+  color: #718692;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .rotate-prompt-content {
+    display: none;
+  }
+}
