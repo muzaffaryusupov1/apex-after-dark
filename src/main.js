@@ -277,4 +277,4 @@ document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
 showMainMenu();
 document.getElementById('raceDistance').innerHTML='0.00 <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();garage.camera.aspect=innerWidth/innerHeight;garage.camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
