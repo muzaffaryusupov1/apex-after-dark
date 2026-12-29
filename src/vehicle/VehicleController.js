@@ -1,5 +1,3 @@
-import { clamp, damp } from 'three/src/math/MathUtils.js';
-
 export function updateVehiclePhysics({
   dt,
   throttle,
