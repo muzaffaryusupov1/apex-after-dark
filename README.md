@@ -1,10 +1,38 @@
 # APEX: AFTER DARK
 
-A browser-based night racing prototype.
+A browser-based 3D street-racing prototype built with Three.js and Vite.
 
-## Current prototype
+## Requirements
 
-- Version: 0.3 — Handling Update 03
-- Controls: W / Arrow Up to accelerate, S / Arrow Down to brake, A/D or arrow keys to steer, Space for handbrake, Shift for boost, R to restart.
+- Node.js 18+
+- npm
 
-The playable HTML prototype is being added as the initial project source in the next commit.
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Production build
+
+```bash
+npm run build
+npm run preview
+```
+
+Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `npm run build`, and `dist` as the output directory.
+
+## Source layout
+
+- `index.html` — HTML entry point
+- `src/main.js` — current game runtime; retained together for the safe first migration
+- `src/styles/` — game styles
+- `src/core/` — game lifecycle and shared state
+- `src/vehicle/` — vehicle construction and handling
+- `src/camera/` — chase and cockpit cameras
+- `src/race/` — race flow and AI rivals
+- `src/ui/` — menus and HUD
+- `src/world/` — Three.js scene and environment
+
+The feature folders are prepared for incremental extraction from `main.js`. This staged approach preserves the working prototype while reducing the risk of changing several tightly coupled gameplay systems at once.
