@@ -131,13 +131,18 @@ function startCountdown(restart=false){
   document.getElementById('countdown').textContent='3';
   setOverlayPanel('countdownPanel');last=performance.now();
 }
+let pausedFromState='playing';
 function pauseGame(){
-  if(gameState!=='playing')return;
+  if(gameState!=='playing' && gameState!=='countdown')return;
+  pausedFromState=gameState;
   gameState='paused';running=false;setOverlayPanel('pauseMenu');
 }
 function resumeGame(){
   if(gameState!=='paused')return;
-  gameState='playing';running=true;document.getElementById('overlay').style.display='none';last=performance.now();
+  gameState=pausedFromState;
+  running=gameState==='playing';
+  document.getElementById('overlay').style.display='none';
+  last=performance.now();
 }
 function reset(){
   showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
@@ -211,13 +216,13 @@ const clamp=THREE.MathUtils.clamp;
 const input = createInputManager({
   onFocusLost: pauseGame,
   onPause: () => {
-    if (gameState === 'playing') pauseGame();
+    if (gameState === 'playing' || gameState === 'countdown') pauseGame();
     else if (gameState === 'paused') resumeGame();
     else if (gameState === 'settings') closeSettings();
     else if (gameState === 'garage') showMainMenu();
   },
   onRestart: () => {
-    if (gameState === 'playing' || gameState === 'paused') startCountdown(true);
+    if (gameState === 'playing' || gameState === 'paused' || gameState === 'countdown') startCountdown(true);
   },
   onCameraToggle: () => {
     cameraMode = cameraMode === 'chase' ? 'cockpit' : 'chase';
