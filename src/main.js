@@ -1,19 +1,14 @@
 import * as THREE from 'three';
 import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
 import { updateVehiclePhysics } from './vehicle/VehicleController.js';
+import { createPlayerCar } from './vehicle/VehicleFactory.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
 import { createRivalFleet, createFinishGate, updateRivalFleet, getRacePosition } from './race/RaceManager.js';
 import { createUIManager } from './ui/UIManager.js';
 const { scene, camera, renderer, segments } = createWorld(THREE);
-// Player car: custom low-poly sports coupe.
-const car=new THREE.Group();scene.add(car);car.position.set(0,0,3.3);
-const paint=new THREE.MeshStandardMaterial({color:0xb52e27,metalness:.72,roughness:.28}),glass=new THREE.MeshStandardMaterial({color:0x172c39,metalness:.45,roughness:.16}),rubber=new THREE.MeshStandardMaterial({color:0x080b0d,roughness:.95}),rim=new THREE.MeshStandardMaterial({color:0x9aa5aa,metalness:.85,roughness:.25});
-function box(parent,w,h,d,mat,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-box(car,2.05,.55,4.2,paint,0,.72,0);box(car,1.65,.68,1.95,paint,0,1.22,-.35);let wind=box(car,1.55,.53,1.45,glass,0,1.28,-.43);wind.rotation.x=-.12;box(car,1.8,.12,.5,paint,0,.98,-1.78);box(car,1.8,.12,.45,paint,0,.98,1.82);
-for(let x of [-.76,.76]){let head=new THREE.SpotLight(0xe6f2ff,95,48,.34,0.55,1.2);head.position.set(x,.8,-2.05);head.target.position.set(x*.8,.2,-28);car.add(head);car.add(head.target);let lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.13,.04),new THREE.MeshBasicMaterial({color:0xeaf5ff}));lamp.position.set(x,.83,-2.12);car.add(lamp);let tail=new THREE.Mesh(new THREE.BoxGeometry(.48,.13,.04),new THREE.MeshBasicMaterial({color:0xff2c22}));tail.position.set(x,.82,2.12);car.add(tail)}
-const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;car.add(w);let r=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.29,12),rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);car.add(r)}
+const { car, wheels } = createPlayerCar(THREE, scene);
 const bots = createRivalFleet(THREE, scene);
 const finishGate = createFinishGate(THREE, scene);
 let cameraMode='chase';
