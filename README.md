@@ -28,7 +28,8 @@ Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `n
 - `index.html` — HTML entry point and HUD/menu markup
 - `src/main.js` — application composition, game loop, and high-level game flow
 - `src/world/WorldBuilder.js` — Three.js scene, road, lighting, and roadside environment
-- `src/vehicle/VehicleCatalog.js` — three starter vehicles, stats, and individual handling presets
+- `src/vehicle/VehicleCatalog.js` — vehicle catalog, prices, stats, and individual handling presets
+- `src/progression/EconomyManager.js` — persistent credits, race payouts, vehicle ownership, and selected vehicle save data
 - `src/vehicle/VehicleFactory.js` — player car mesh construction and vehicle switching
 - `src/vehicle/VehicleConfig.js` — centralized vehicle tuning values
 - `src/vehicle/VehicleController.js` — acceleration, braking, steering, grip, drift, and boost physics
@@ -40,4 +41,4 @@ Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `n
 - `src/styles/style.css` — game interface styling
 - `src/core/` — reserved for future game lifecycle/state modules
 
-The project uses Three.js directly; React is not part of the runtime. `main.js` intentionally remains the composition layer that connects these modules and coordinates the current gameplay loop.
+The garage includes a persistent vehicle shop and race-reward economy. The starter car is free; additional cars are unlocked with credits earned from race placements. Save data is stored locally in the browser.\n\nThe project uses Three.js directly; React is not part of the runtime. `main.js` intentionally remains the composition layer that connects these modules and coordinates the current gameplay loop.
