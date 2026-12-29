@@ -126,17 +126,18 @@ function startCountdown(restart=false){
     car.position.set(0,0,3.3);car.rotation.set(0,0,0);
   }
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
-  gameState='countdown';running=false;countdownRemaining=3.0;lastCountdownCue=3;
+  gameState='countdown';running=false;countdownRemaining=3.0;countdownEndsAt=performance.now()+3000;lastCountdownCue=3;
   audio.playCountdown(3);
   document.getElementById('countdown').textContent='3';
   setOverlayPanel('countdownPanel');last=performance.now();
 }
 let pausedFromState='playing';
 let pausedCountdownRemaining=0;
+let countdownEndsAt=0;
 function pauseGame(){
   if(gameState!=='playing' && gameState!=='countdown')return;
   pausedFromState=gameState;
-  if(gameState==='countdown') pausedCountdownRemaining=Math.max(0,countdownRemaining);
+  if(gameState==='countdown') pausedCountdownRemaining=Math.max(0,(countdownEndsAt-performance.now())/1000);
   gameState='paused';running=false;setOverlayPanel('pauseMenu');
 }
 function resumeGame(){
@@ -144,6 +145,7 @@ function resumeGame(){
   gameState=pausedFromState;
   running=gameState==='playing';
   if(gameState==='countdown'){
+    countdownEndsAt=performance.now()+pausedCountdownRemaining*1000;
     countdownRemaining=pausedCountdownRemaining;
     lastCountdownCue=Math.ceil(countdownRemaining);
     document.getElementById('countdown').textContent=String(Math.max(1,lastCountdownCue));
@@ -249,7 +251,7 @@ function animate(now){
   handbrake=input.getHandbrake();
   const boosting=input.getBoosting(boost,speed);
   if(gameState==='countdown'){
-    countdownRemaining-=dt;
+    countdownRemaining=Math.max(0,(countdownEndsAt-now)/1000);
     const count=Math.ceil(countdownRemaining);
     if(count!==lastCountdownCue){
       lastCountdownCue=count;
