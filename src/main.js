@@ -217,6 +217,7 @@ function animate(now){
       THREE
     });
     ({speed,boost,steerAngle,lateralVelocity,offset}=vehicleState);
+    const direction=speed<0?-1:1;
 
     const bend=curveAt(distance*1000);
     const roadCenter=bend*.18;
