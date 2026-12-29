@@ -7,9 +7,9 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eef5f7;font-family:Inter,ui-sans-serif,system-ui,Arial}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}.brand{font-size:12px;letter-spacing:.32em;font-weight:800;color:#9fb5c0}.brand b{color:#f3b65c}.stat{display:flex;gap:28px;text-align:right}.stat small{display:block;color:#91a6b1;font-size:9px;letter-spacing:.2em}.stat strong{font-size:24px;font-weight:650}.bottom{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:end;color:#a9bac2;font-size:11px;letter-spacing:.08em}.keys{line-height:1.8}.speed{font-size:42px;font-weight:750;color:#fff;line-height:1}.speed small{font-size:10px;color:#a9bac2;letter-spacing:.18em;margin-left:5px}.bar{width:140px;height:3px;background:#31424b;margin-top:9px}.bar i{display:block;height:100%;width:0;background:#f3b65c}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#071019aa,#071019dd);z-index:5}.panel{text-align:center;padding:30px;max-width:540px}.eyebrow{font-size:10px;letter-spacing:.4em;color:#eab66d}.panel h1{font-size:clamp(42px,8vw,76px);letter-spacing:.07em;line-height:.95;margin:18px 0 12px}.panel p{color:#a9bac2;line-height:1.7;font-size:13px}.panel button{pointer-events:auto;margin-top:18px;border:0;background:#e8ad5c;color:#101820;padding:15px 34px;font-weight:850;letter-spacing:.18em;cursor:pointer}.panel button:hover{background:#ffd08a}.hint{font-size:10px!important;letter-spacing:.1em;margin-top:24px}#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}#mobile button{pointer-events:auto;width:62px;height:62px;border:1px solid #ffffff55;border-radius:50%;background:#10202c99;color:white;font-size:22px;touch-action:none}@media(max-width:700px){.top{left:15px;right:15px;top:14px}.stat{gap:12px}.stat strong{font-size:18px}.bottom{left:15px;right:15px;bottom:15px}.keys{display:none}#mobile{display:flex}}
 </style></head>
 <body>
-<div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>BEST DISTANCE</small><strong id="best">0.0 <small>KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE</div><div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
+<div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>BEST DISTANCE</small><strong id="best">0.0 <small>KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
 <div id="mobile"><button id="left">◀</button><button id="right">▶</button></div>
-<div id="overlay"><div class="panel"><div class="eyebrow">NIGHT DRIVE · HANDLING UPDATE 03</div><h1>APEX<br>AFTER DARK</h1><p>A cinematic night-run racing prototype. Push the throttle, carve through the bends, and see how far you can go without leaving the road.</p><button id="start">START ENGINE</button><p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST · R RESTART</p></div></div>
+<div id="overlay"><div class="panel"><div class="eyebrow">NIGHT DRIVE · SIMCADE BUILD</div><h1>APEX<br>AFTER DARK</h1><p>A cinematic night-run racing prototype. Push the throttle, carve through the bends, and see how far you can go without leaving the road.</p><button id="start">START ENGINE</button><p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST · C CAMERA · R RESTART</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131d);scene.fog=new THREE.FogExp2(0x08131d,.012);
@@ -33,7 +33,14 @@ for(let x of [-.76,.76]){let head=new THREE.SpotLight(0xe6f2ff,95,48,.34,0.55,1.
 const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;car.add(w);let r=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.29,12),rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);car.add(r);wheels.push(w,r)}
 // Small reflective roadside posts.
 for(let i=0;i<70;i++){let z=-i*7-5;let cx=Math.sin((i*.7)*.055)*5;for(let side of [-1,1]){let p=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),new THREE.MeshStandardMaterial({color:0xb9c4c8,emissive:0x18242a}));p.position.set(cx+side*6.05,.38,z);scene.add(p)}}
-const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r')reset()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let cameraMode='chase';
+const keys={};addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase();
+  keys[key]=true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
+  if(key==='r')reset();
+  if(key==='c' && !e.repeat) cameraMode=cameraMode==='chase'?'cockpit':'chase';
+});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let steerTouch=0;document.getElementById('left').onpointerdown=()=>steerTouch=-1;document.getElementById('right').onpointerdown=()=>steerTouch=1;for(let id of ['left','right'])document.getElementById(id).onpointerup=()=>steerTouch=0;
 
 // Vehicle tuning: centralized values make future handling iterations easier.
@@ -131,12 +138,6 @@ function animate(now){
       wheels[w].rotation.x-=speed*dt*.042;
       wheels[w+1].rotation.x-=speed*dt*.042;
     }
-    // Subtle camera lean and speed-sensitive chase distance.
-    const cameraTargetX=car.position.x*.42+steerAngle*.9;
-    camera.position.x=THREE.MathUtils.damp(camera.position.x,cameraTargetX,2.4,dt);
-    camera.position.y=THREE.MathUtils.damp(camera.position.y,5.15+speed*.0025,2,dt);
-    camera.position.z=THREE.MathUtils.damp(camera.position.z,11+speed*.006,2,dt);
-    camera.lookAt(car.position.x*.55,.8,-8);
     document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
     if(distance>best){best=distance;localStorage.apexBest=best;}
   }
@@ -144,6 +145,35 @@ function animate(now){
   document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
   document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
   document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
+
+  // Dual camera system: smooth chase view and car-relative cockpit view.
+  const speedAbs=Math.abs(speed);
+  const targetFov=cameraMode==='cockpit'?68:65+Math.min(speedAbs/270,1)*5;
+  camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,4,dt);
+  camera.updateProjectionMatrix();
+
+  if(cameraMode==='cockpit'){
+    const cockpitPosition=car.localToWorld(new THREE.Vector3(0,1.52,-1.18));
+    const cockpitLookAt=car.localToWorld(new THREE.Vector3(0,1.48,-32));
+    camera.position.x=THREE.MathUtils.damp(camera.position.x,cockpitPosition.x,12,dt);
+    camera.position.y=THREE.MathUtils.damp(camera.position.y,cockpitPosition.y,12,dt);
+    camera.position.z=THREE.MathUtils.damp(camera.position.z,cockpitPosition.z,12,dt);
+    camera.lookAt(cockpitLookAt);
+  }else{
+    const chasePosition=new THREE.Vector3(
+      car.position.x*.42+steerAngle*.9,
+      5.15+speedAbs*.0025,
+      11+speedAbs*.006
+    );
+    const chaseLookAt=new THREE.Vector3(car.position.x*.55,.8,-8);
+    camera.position.x=THREE.MathUtils.damp(camera.position.x,chasePosition.x,2.4,dt);
+    camera.position.y=THREE.MathUtils.damp(camera.position.y,chasePosition.y,2,dt);
+    camera.position.z=THREE.MathUtils.damp(camera.position.z,chasePosition.z,2,dt);
+    camera.lookAt(chaseLookAt);
+  }
+
+  const cameraLabel=cameraMode==='chase'?'CHASE CAMERA':'COCKPIT CAMERA';
+  document.getElementById('cameraMode').textContent=cameraLabel+' · C TO SWITCH';
   renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
