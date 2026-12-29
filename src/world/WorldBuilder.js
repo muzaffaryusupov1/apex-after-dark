@@ -30,6 +30,11 @@ export function createWorld(THREE) {
   const railMat = new THREE.MeshStandardMaterial({ color: 0x58636a, metalness: 0.65, roughness: 0.42 });
   const amberReflectorMat = new THREE.MeshStandardMaterial({ color: 0xffc16b, emissive: 0x9b4b12, emissiveIntensity: 1.1, roughness: 0.35 });
   const blueReflectorMat = new THREE.MeshStandardMaterial({ color: 0x8bdcff, emissive: 0x14517a, emissiveIntensity: 1.0, roughness: 0.35 });
+  const slabGeometry = new THREE.BoxGeometry(roadWidth, 0.18, 5.15);
+  const edgeGeometry = new THREE.BoxGeometry(0.12, 0.012, 4.8);
+  const railGeometry = new THREE.BoxGeometry(0.18, 0.55, 5);
+  const reflectorGeometry = new THREE.BoxGeometry(0.07, 0.09, 0.14);
+  const dashGeometry = new THREE.BoxGeometry(0.16, 0.015, 2.1);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 500), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -46,23 +51,23 @@ export function createWorld(THREE) {
     group.position.set(x, 0, z);
     scene.add(group);
 
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, 0.18, 5.15), roadMat);
+    const slab = new THREE.Mesh(slabGeometry, roadMat);
     slab.position.y = -0.04;
     slab.receiveShadow = true;
     group.add(slab);
 
     for (const side of [-1, 1]) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 4.8), lineMat);
+      const edge = new THREE.Mesh(edgeGeometry, lineMat);
       edge.position.set(side * 5.55, 0.06, 0);
       group.add(edge);
 
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 5), railMat);
+      const rail = new THREE.Mesh(railGeometry, railMat);
       rail.position.set(side * 6.5, 0.34, 0);
       group.add(rail);
 
       if (i % 2 === 0) {
         const reflector = new THREE.Mesh(
-          new THREE.BoxGeometry(0.07, 0.09, 0.14),
+          reflectorGeometry,
           side < 0 ? amberReflectorMat : blueReflectorMat
         );
         reflector.position.set(side * 5.72, 0.09, 1.92);
@@ -71,7 +76,7 @@ export function createWorld(THREE) {
     }
 
     if (i % 2 === 0) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 2.1), lineMat);
+      const dash = new THREE.Mesh(dashGeometry, lineMat);
       dash.position.set(0, 0.065, 0);
       group.add(dash);
     }
@@ -80,51 +85,57 @@ export function createWorld(THREE) {
 
   decorateRoadsideEnvironment(THREE, segments);
 
-  // Distant dark mountain silhouettes.
+  // Distant mountain silhouettes share geometry and materials.
+  const mountainGeometry = new THREE.ConeGeometry(1, 1, 5);
+  const mountainMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x15232d, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x1a2932, roughness: 1 })
+  ];
   for (let i = 0; i < 28; i++) {
+    const width = 8 + Math.random() * 8;
     const height = 8 + Math.random() * 18;
-    const mountain = new THREE.Mesh(
-      new THREE.ConeGeometry(8 + Math.random() * 8, height, 5),
-      new THREE.MeshStandardMaterial({ color: i % 2 ? 0x15232d : 0x1a2932, roughness: 1 })
-    );
+    const mountain = new THREE.Mesh(mountainGeometry, mountainMaterials[i % 2]);
+    mountain.scale.set(width, height, width);
     mountain.position.set((i % 2 ? 1 : -1) * (24 + Math.random() * 30), height / 2 - 1, -25 - i * 13);
     scene.add(mountain);
   }
 
-  // Roadside lamps and warm pools of light.
+  // Shared lamp resources reduce repeated geometry/material allocation.
+  const lampPoleGeometry = new THREE.CylinderGeometry(0.07, 0.11, 5, 8);
+  const lampPoleMaterial = new THREE.MeshStandardMaterial({ color: 0x26343b, metalness: 0.6, roughness: 0.5 });
+  const lampGlowGeometry = new THREE.SphereGeometry(0.13, 8, 8);
+  const lampGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xffd49a });
+
+  // Roadside lamps. Only every fourth lamp uses dynamic point lights.
   for (let i = 0; i < 45; i++) {
     const z = -i * 11 - 8;
     const x = Math.sin((i * 2 + 1) * 0.055) * 5;
     for (const side of [-1, 1]) {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.11, 5, 8),
-        new THREE.MeshStandardMaterial({ color: 0x26343b, metalness: 0.6, roughness: 0.5 })
-      );
+      const pole = new THREE.Mesh(lampPoleGeometry, lampPoleMaterial);
       pole.position.set(x + side * 8, 2.5, z);
       scene.add(pole);
 
-      const bulb = new THREE.PointLight(0xffc47b, side === -1 ? 18 : 10, 17, 2);
-      bulb.position.set(x + side * 8, 4.7, z);
-      scene.add(bulb);
+      const bulbPosition = new THREE.Vector3(x + side * 8, 4.7, z);
+      if (i % 4 === 0) {
+        const bulb = new THREE.PointLight(0xffc47b, side === -1 ? 18 : 10, 17, 2);
+        bulb.position.copy(bulbPosition);
+        scene.add(bulb);
+      }
 
-      const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.13, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffd49a })
-      );
-      glow.position.copy(bulb.position);
+      const glow = new THREE.Mesh(lampGlowGeometry, lampGlowMaterial);
+      glow.position.copy(bulbPosition);
       scene.add(glow);
     }
   }
 
-  // Reflective roadside posts.
+  // Reflective roadside posts share one geometry and material.
+  const roadsidePostGeometry = new THREE.BoxGeometry(0.12, 0.75, 0.12);
+  const roadsidePostMaterial = new THREE.MeshStandardMaterial({ color: 0xb9c4c8, emissive: 0x18242a });
   for (let i = 0; i < 70; i++) {
     const z = -i * 7 - 5;
     const centerX = Math.sin(i * 0.7 * 0.055) * 5;
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.75, 0.12),
-        new THREE.MeshStandardMaterial({ color: 0xb9c4c8, emissive: 0x18242a })
-      );
+      const post = new THREE.Mesh(roadsidePostGeometry, roadsidePostMaterial);
       post.position.set(centerX + side * 6.05, 0.38, z);
       scene.add(post);
     }
