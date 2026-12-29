@@ -9,7 +9,7 @@
 <body>
 <div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>BEST DISTANCE</small><strong id="best">0.0 <small>KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
 <div id="mobile"><button id="left">◀</button><button id="right">▶</button></div>
-<div id="overlay"><div class="panel"><div class="eyebrow">NIGHT DRIVE · SIMCADE BUILD</div><h1>APEX<br>AFTER DARK</h1><p>A cinematic night-run racing prototype. Push the throttle, carve through the bends, and see how far you can go without leaving the road.</p><button id="start">START ENGINE</button><p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST · C CAMERA · R RESTART</p></div></div>
+<div id="overlay"><div class="panel"><div class="eyebrow">NIGHT DRIVE · SIMCADE BUILD</div><h1>APEX<br>AFTER DARK</h1><p>A cinematic night-run racing prototype. Push the throttle, carve through the bends, and see how far you can go without leaving the road.</p><button id="start">START ENGINE</button><p class="hint" id="menuCamera">START CAMERA: CHASE · PRESS C TO SWITCH</p><p class="hint">WASD / ARROWS · SPACE HANDBRAKE · SHIFT BOOST · R RESTART</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131d);scene.fog=new THREE.FogExp2(0x08131d,.012);
@@ -34,13 +34,27 @@ const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new T
 // Small reflective roadside posts.
 for(let i=0;i<70;i++){let z=-i*7-5;let cx=Math.sin((i*.7)*.055)*5;for(let side of [-1,1]){let p=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),new THREE.MeshStandardMaterial({color:0xb9c4c8,emissive:0x18242a}));p.position.set(cx+side*6.05,.38,z);scene.add(p)}}
 let cameraMode='chase';
+function getGameKey(e){
+  // Use physical key codes for letter controls so the game works with non-English keyboard layouts too.
+  if(e.code && e.code.startsWith('Key')) return e.code.slice(3).toLowerCase();
+  return e.key.toLowerCase();
+}
+function updateCameraLabels(){
+  const label=cameraMode==='chase'?'CHASE':'COCKPIT';
+  document.getElementById('cameraMode').textContent=label+' CAMERA · C TO SWITCH';
+  const menuLabel=document.getElementById('menuCamera');
+  if(menuLabel) menuLabel.textContent='START CAMERA: '+label+' · PRESS C TO SWITCH';
+}
 const keys={};addEventListener('keydown',e=>{
-  const key=e.key.toLowerCase();
+  const key=getGameKey(e);
   keys[key]=true;
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
   if(key==='r')reset();
-  if(key==='c' && !e.repeat) cameraMode=cameraMode==='chase'?'cockpit':'chase';
-});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+  if(e.code==='KeyC' && !e.repeat){
+    cameraMode=cameraMode==='chase'?'cockpit':'chase';
+    updateCameraLabels();
+  }
+});addEventListener('keyup',e=>keys[getGameKey(e)]=false);
 let steerTouch=0;document.getElementById('left').onpointerdown=()=>steerTouch=-1;document.getElementById('right').onpointerdown=()=>steerTouch=1;for(let id of ['left','right'])document.getElementById(id).onpointerup=()=>steerTouch=0;
 
 // Vehicle tuning: centralized values make future handling iterations easier.
