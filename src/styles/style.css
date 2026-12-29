@@ -33,3 +33,14 @@
 .garage-selected{font-size:9px!important;letter-spacing:.18em;color:#eab66d!important;margin:5px 0 0!important;min-height:14px}
 #overlay.garage-mode .garage-panel .menu-actions{margin-top:4px}
 @media(max-width:560px){.garage-stats{grid-template-columns:repeat(2,minmax(90px,1fr));gap:9px;max-width:340px}.garage-controls{gap:7px}.garage-controls #garageSelect{min-width:150px;padding:13px 12px}.garage-controls .garage-arrow{min-width:42px;width:42px;height:42px}}
+
+
+/* Economy and vehicle ownership */
+.garage-wallet{display:flex;justify-content:center;align-items:center;gap:10px;margin:12px auto 4px;color:#a9bac2;font-size:9px;letter-spacing:.2em}
+.garage-wallet strong{color:#f3b65c;font-size:16px;letter-spacing:.08em}
+.garage-vehicle-price{font-size:10px;letter-spacing:.16em;color:#f3b65c;margin-top:3px}
+.garage-controls #garageSelect:disabled{opacity:.72;cursor:default;background:#293944;color:#f3b65c;border:1px solid #eab66d66}
+.reward-stats{display:flex;justify-content:center;gap:34px;margin:0 auto 24px;padding:16px 24px;border-top:1px solid #eab66d55;border-bottom:1px solid #eab66d55;max-width:360px}
+.reward-stats strong{display:block;font-size:25px;color:#f3b65c}
+.reward-stats span{display:block;font-size:9px;letter-spacing:.16em;color:#9fb5c0;margin-top:5px}
+@media(max-width:560px){.reward-stats{gap:18px;padding:13px 12px}.reward-stats strong{font-size:21px}.garage-wallet{margin-top:7px}}
