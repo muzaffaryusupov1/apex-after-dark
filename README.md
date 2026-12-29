@@ -27,7 +27,8 @@ Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `n
 
 - `index.html` — HTML entry point and HUD/menu markup
 - `src/main.js` — application composition, game loop, and high-level game flow
-- `src/world/WorldBuilder.js` — Three.js scene, road, lighting, and roadside environment
+- `src/world/WorldBuilder.js` — Three.js scene, road, lighting, and roadside environment composition
+- `src/world/RoadsideEnvironment.js` — modular roadside building silhouettes, lit windows, and rooftop details
 - `src/vehicle/VehicleCatalog.js` — vehicle catalog, prices, stats, and individual handling presets
 - `src/progression/EconomyManager.js` — persistent credits, race payouts, vehicle ownership, and selected vehicle save data
 - `src/audio/AudioManager.js` — procedural engine, wind, tire, boost, UI, countdown, and finish audio
@@ -42,4 +43,6 @@ Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `n
 - `src/styles/style.css` — game interface styling
 - `src/core/` — reserved for future game lifecycle/state modules
 
-The garage includes a persistent vehicle shop and race-reward economy. Audio uses the Web Audio API to generate prototype engine, tire, wind, boost, and interface sounds; master volume is adjustable and saved locally. The starter car is free; additional cars are unlocked with credits earned from race placements. Save data is stored locally in the browser.\n\nThe project uses Three.js directly; React is not part of the runtime. `main.js` intentionally remains the composition layer that connects these modules and coordinates the current gameplay loop.
+The garage includes a persistent vehicle shop and race-reward economy. Audio uses the Web Audio API to generate prototype engine, tire, wind, boost, and interface sounds; master volume is adjustable and saved locally. The starter car is free; additional cars are unlocked with credits earned from race placements. Save data is stored locally in the browser. The road scene now uses reusable segment-attached roadside building details so the environment moves with the looping road.
+
+The project uses Three.js directly; React is not part of the runtime. `main.js` intentionally remains the composition layer that connects these modules and coordinates the current gameplay loop.

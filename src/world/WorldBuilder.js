@@ -1,3 +1,5 @@
+import { decorateRoadsideEnvironment } from './RoadsideEnvironment.js';
+
 export function createWorld(THREE) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x08131d);
@@ -75,6 +77,8 @@ export function createWorld(THREE) {
     }
     segments.push(group);
   }
+
+  decorateRoadsideEnvironment(THREE, segments);
 
   // Distant dark mountain silhouettes.
   for (let i = 0; i < 28; i++) {
