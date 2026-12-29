@@ -30,6 +30,7 @@ export function createWorld(THREE) {
   const railMat = new THREE.MeshStandardMaterial({ color: 0x58636a, metalness: 0.65, roughness: 0.42 });
   const amberReflectorMat = new THREE.MeshStandardMaterial({ color: 0xffc16b, emissive: 0x9b4b12, emissiveIntensity: 1.1, roughness: 0.35 });
   const blueReflectorMat = new THREE.MeshStandardMaterial({ color: 0x8bdcff, emissive: 0x14517a, emissiveIntensity: 1.0, roughness: 0.35 });
+  const roadWidth = 12;
   const slabGeometry = new THREE.BoxGeometry(roadWidth, 0.18, 5.15);
   const edgeGeometry = new THREE.BoxGeometry(0.12, 0.012, 4.8);
   const railGeometry = new THREE.BoxGeometry(0.18, 0.55, 5);
@@ -43,7 +44,6 @@ export function createWorld(THREE) {
   scene.add(ground);
 
   const segments = [];
-  const roadWidth = 12;
   for (let i = 0; i < 100; i++) {
     const z = -i * 5;
     const x = Math.sin(i * 0.055) * 5;
