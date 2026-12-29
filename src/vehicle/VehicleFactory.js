@@ -1,4 +1,10 @@
 export function updatePlayerCar(THREE, car, vehicle = {}) {
+  car.traverse((object) => {
+    if (!object.isMesh && !object.isLight) return;
+    object.geometry?.dispose();
+    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+    else object.material?.dispose();
+  });
   car.clear();
 
   const paint = new THREE.MeshStandardMaterial({
