@@ -7,3 +7,12 @@
 .garage-caption span{font-size:9px;letter-spacing:.28em;color:#eab66d}
 .garage-caption strong{font-size:22px;letter-spacing:.12em;color:#f3f5f6}
 .garage-caption small{font-size:9px;letter-spacing:.1em;color:#91a6b1;line-height:1.6}
+
+
+#overlay.garage-mode{background:linear-gradient(180deg,#071019b8 0%,#07101925 48%,#071019c9 100%)}
+#overlay.garage-mode .garage-panel{position:absolute;top:5%;left:50%;transform:translateX(-50%);width:min(94vw,760px);padding:18px 22px}
+#overlay.garage-mode .garage-panel h1{margin:10px 0 4px;font-size:clamp(34px,5vw,54px)!important}
+#overlay.garage-mode .garage-panel>p{margin:4px 0}
+#overlay.garage-mode .garage-caption{margin:12px auto 4px;padding:12px 18px}
+#overlay.garage-mode .garage-panel .menu-actions{margin-top:8px}
+@media(max-height:650px){#overlay.garage-mode .garage-panel{top:2%;padding:10px}#overlay.garage-mode .garage-caption{display:none}}
