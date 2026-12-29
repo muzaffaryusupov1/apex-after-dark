@@ -200,6 +200,7 @@ function animate(now){
   if(running && gameState==='playing'){
     elapsed+=dt;
 
+    const steerInput=((keys.a||keys.arrowleft)?-1:0)+((keys.d||keys.arrowright)?1:0) || steerTouch;
     const vehicleState=updateVehiclePhysics({
       dt,
       throttle,
