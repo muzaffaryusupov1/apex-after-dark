@@ -17,9 +17,8 @@ export function createUIManager() {
   };
 
   function setOverlayPanel(panelId) {
-    get('overlay').style.display = 'grid';
-    get('overlay').classList.toggle('garage-mode', panelId === 'garagePanel');
-    get('overlay').classList.toggle('countdown-mode', panelId === 'countdownPanel');
+    get('overlay').style.display = '';
+    get('overlay').dataset.panel = panelId;
     document.body.classList.toggle('in-race', panelId === 'countdownPanel');
     for (const id of OVERLAY_PANELS) get(id).classList.toggle('hidden', id !== panelId);
   }
@@ -29,15 +28,21 @@ export function createUIManager() {
     document.body.classList.add('in-race');
   }
 
-  function updateCameraLabels(mode, defaultMode) {
-    setText('menuCamera', 'KAMERA: ' + CAMERA_NAMES[mode] + ' · ALMASHTIRISH — C');
+  function updateCameraLabels(defaultMode) {
     setText('cameraSetting', CAMERA_NAMES[defaultMode]);
+  }
+
+  let notice = null;
+  function showNotice(text, duration = 1500) {
+    notice = { text, until: performance.now() + duration };
   }
 
   function getDriveState(race) {
     if (race.wrongWay) return 'TESKARI YO‘NALISH!';
+    if (notice && performance.now() < notice.until) return notice.text;
     if (race.player.drifting) return 'DRIFT · NITRO TO‘LYAPTI';
     if (race.player.boosting) return 'NITRO!';
+    if (race.player.slipstream > 0.35) return 'HAVO YO‘LAGI · TEZLIK +';
     if (race.offRoad) return 'YO‘LDAN CHIQDINGIZ';
     if (race.player.speed < -1) return 'ORQAGA';
     return '';
@@ -58,5 +63,5 @@ export function createUIManager() {
     get('boostMeter').style.width = race.player.boost + '%';
   }
 
-  return { get, setText, setOverlayPanel, hideOverlay, updateCameraLabels, updateRaceHUD };
+  return { get, setText, setOverlayPanel, hideOverlay, showNotice, updateCameraLabels, updateRaceHUD };
 }

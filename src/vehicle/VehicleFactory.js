@@ -1,17 +1,66 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cloneVehicleModel } from './ModelLibrary.js';
+
+const MODEL_SCALE = 1.06;
 
 function disposeCar(car) {
   car.traverse((object) => {
     if (!object.isMesh && !object.isLight) return;
-    object.geometry?.dispose();
-    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-    else object.material?.dispose();
+    if (object.isLight) object.dispose();
+    if (!object.geometry?.userData.shared) object.geometry?.dispose();
+    if (!object.material?.userData.shared) object.material?.dispose();
   });
   car.clear();
 }
 
+function addHeadlight(THREE, car, x, y, z) {
+  const light = new THREE.SpotLight(0xe6f2ff, 110, 60, 0.34, 0.6, 1.2);
+  light.position.set(x, y, z);
+  light.target.position.set(x * .8, .2, -28);
+  car.add(light, light.target);
+}
+
+// Prepares a loaded model: own paint and tail lamps, shared everything else.
+function assembleModel(THREE, car, model, vehicle, headlights) {
+  const own = new Map();
+  model.traverse((object) => {
+    if (!object.isMesh || !['paint', 'tail'].includes(object.material.name)) return;
+    if (!own.has(object.material.name)) {
+      const material = object.material.clone();
+      material.userData = {};
+      own.set(object.material.name, material);
+    }
+    object.material = own.get(object.material.name);
+  });
+  own.get('paint')?.color.setHex(vehicle.paintColor);
+  const body = new THREE.Group();
+  body.scale.setScalar(MODEL_SCALE);
+  body.add(model);
+  car.add(body);
+
+  const wheels = [];
+  for (const wheel of model.children.filter((child) => child.name.startsWith('wheel_'))) {
+    const pivot = new THREE.Group();
+    const spin = new THREE.Group();
+    pivot.position.copy(wheel.position);
+    wheel.position.set(0, 0, 0);
+    spin.add(wheel);
+    pivot.add(spin);
+    model.add(pivot);
+    wheels.push({ pivot, spin, front: pivot.position.z < 0 });
+  }
+  if (headlights) {
+    for (const side of [-1, 1]) addHeadlight(THREE, car, side * vehicle.dimensions.width * .36, .62, -vehicle.dimensions.length / 2);
+  }
+  car.userData.taillamp = own.get('tail');
+  setBrakeLights(car, false);
+  return wheels;
+}
+
 export function updatePlayerCar(THREE, car, vehicle = {}, { headlights = true } = {}) {
   disposeCar(car);
+  const model = vehicle.model && cloneVehicleModel(vehicle.model);
+  if (model) return assembleModel(THREE, car, model, vehicle, headlights);
 
   const paint = new THREE.MeshStandardMaterial({
     color: vehicle.paintColor ?? 0xb52e27,
@@ -134,11 +183,7 @@ export function updatePlayerCar(THREE, car, vehicle = {}, { headlights = true } 
   for (const x of [-width * .36, width * .36]) {
     addBox(.42, .12, .055, headlamp, x, .6, frontZ - .055);
     addBox(.46, .13, .055, taillamp, x, .78, length / 2 + .035);
-    if (!headlights) continue;
-    const headlight = new THREE.SpotLight(0xe6f2ff, 110, 60, 0.34, 0.6, 1.2);
-    headlight.position.set(x, .62, frontZ);
-    headlight.target.position.set(x * .8, .2, -28);
-    car.add(headlight, headlight.target);
+    if (headlights) addHeadlight(THREE, car, x, .62, frontZ);
   }
 
   // Side skirts, mirrors and door details add depth to the body.
@@ -201,7 +246,6 @@ export function updatePlayerCar(THREE, car, vehicle = {}, { headlights = true } 
     }
   }
 
-  car.userData.vehicleId = vehicle.id || 'apex-gt';
   car.userData.taillamp = taillamp;
   return wheels;
 }
@@ -234,7 +278,10 @@ export function animateWheels(wheels, speedMs, steer, dt) {
 }
 
 export function setBrakeLights(car, on) {
-  car.userData.taillamp?.color.setHex(on ? 0xff3a30 : 0x8a1010);
+  const lamp = car.userData.taillamp;
+  if (!lamp) return;
+  if (lamp.emissive) lamp.emissiveIntensity = on ? 1.6 : 0.22;
+  else lamp.color.setHex(on ? 0xff3a30 : 0x8a1010);
 }
 
 export function createPlayerCar(THREE, scene, vehicle, options) {

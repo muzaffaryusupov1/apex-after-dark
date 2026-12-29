@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
 import { animateWheels, createPlayerCar, setBrakeLights, updatePlayerCar } from './vehicle/VehicleFactory.js';
 import { VEHICLE_CATALOG, getVehicleById } from './vehicle/VehicleCatalog.js';
+import { MAX_UPGRADE_LEVEL, PAINT_COLORS, PAINT_PRICE, UPGRADES, applyTuning, upgradePrice } from './vehicle/Tuning.js';
 import { createTrack } from './world/Track.js';
 import { TASHKENT_TRACK } from './world/tracks/tashkent.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
 import { RACE_CONFIG, createRaceSimulation } from './race/RaceSimulation.js';
+import { createLaunchTimer } from './race/LaunchStart.js';
 import { createRivalFleet } from './race/RivalFleet.js';
 import { createParticles } from './effects/Particles.js';
 import { createUIManager, formatMoney, formatTime } from './ui/UIManager.js';
@@ -29,17 +31,20 @@ const { get, setText } = ui;
 
 let selectedVehicle = getVehicleById(economy.getState().selectedVehicleId);
 let previewVehicleIndex = 0;
-let vehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
-const playerCar = createPlayerCar(THREE, scene, selectedVehicle);
+const tunedConfig = (vehicle) => applyTuning({ ...VEHICLE_CONFIG, ...vehicle.handling }, economy.getTuning(vehicle.id).levels);
+const paintedVehicle = (vehicle) => ({ ...vehicle, paintColor: economy.getTuning(vehicle.id).paint ?? vehicle.paintColor });
+let vehicleConfig = tunedConfig(selectedVehicle);
+const playerCar = createPlayerCar(THREE, scene, paintedVehicle(selectedVehicle));
 
 const { car } = playerCar;
 let { wheels } = playerCar;
 
 const race = createRaceSimulation(track);
 const rivalFleet = createRivalFleet(THREE, scene, race.rivals);
-const garage = createGarageScene(THREE, selectedVehicle, world.environment);
+const garage = createGarageScene(THREE, paintedVehicle(selectedVehicle), world.environment);
 const cameraController = createCameraController({ THREE, camera });
 const particles = createParticles(THREE, scene);
+const launchTimer = createLaunchTimer();
 const minimap = createMinimap(get('minimap'), track);
 
 const BEST_TIME_KEY = 'apexBestTime:' + track.id;
@@ -56,7 +61,7 @@ let lastHudUpdate = 0;
 let lastImpactAt = 0;
 let mobileDisplay = null;
 
-const updateCameraLabels = () => ui.updateCameraLabels(cameraMode, defaultCameraMode);
+const updateCameraLabels = () => ui.updateCameraLabels(defaultCameraMode);
 
 function resetRace() {
   race.reset();
@@ -66,8 +71,33 @@ function resetRace() {
 
 function showMainMenu() {
   gameState = 'menu';
+  const best = Number(localStorage.getItem(BEST_TIME_KEY));
+  setText('menuVehicle', selectedVehicle.name);
+  setText('menuCredits', formatMoney(economy.getState().credits));
+  setText('menuBest', best ? formatTime(best) : '—');
   ui.setOverlayPanel('mainMenu');
   updateCameraLabels();
+}
+
+// The menu shows the player's car in front of the start gate, with the rivals behind it.
+const menuCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 1200);
+const menuSpot = track.pointAt(7, 0.5);
+
+function resizeMenuCamera() {
+  menuCamera.aspect = innerWidth / innerHeight;
+  menuCamera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
+}
+resizeMenuCamera();
+
+function renderMenuScene(now) {
+  const angle = menuSpot.heading + Math.PI - 0.62 + Math.sin(now * 0.00022) * 0.28;
+  car.position.set(menuSpot.x, 0, menuSpot.z);
+  car.rotation.set(0, menuSpot.heading, 0);
+  rivalFleet.update(0);
+  world.follow(menuSpot.x, menuSpot.z);
+  menuCamera.position.set(menuSpot.x + Math.sin(angle) * 8.2, 1.55, menuSpot.z + Math.cos(angle) * 8.2);
+  menuCamera.lookAt(menuSpot.x, 1.05, menuSpot.z);
+  renderer.render(scene, menuCamera);
 }
 
 function returnToMenu() {
@@ -81,14 +111,16 @@ function updateGaragePreview() {
   const vehicle = VEHICLE_CATALOG[previewVehicleIndex];
   const owned = economy.isOwned(vehicle.id);
   const selected = vehicle.id === selectedVehicle.id;
-  garage.setVehicle(vehicle);
+  garage.setVehicle(paintedVehicle(vehicle));
   setText('garageCategory', vehicle.category);
   setText('garageVehicleName', vehicle.name);
   setText('garageVehicleCount', (previewVehicleIndex + 1) + ' / ' + VEHICLE_CATALOG.length);
-  get('statSpeed').style.width = vehicle.stats.speed + '%';
-  get('statAcceleration').style.width = vehicle.stats.acceleration + '%';
-  get('statHandling').style.width = vehicle.stats.handling + '%';
-  get('statBraking').style.width = vehicle.stats.braking + '%';
+  const { levels } = economy.getTuning(vehicle.id);
+  for (const { id, stat } of UPGRADES) {
+    const bar = 'stat' + stat[0].toUpperCase() + stat.slice(1);
+    get(bar).style.width = Math.min(100, vehicle.stats[stat] + (levels[id] || 0) * 4) + '%';
+  }
+  get('openTuning').disabled = !owned;
   get('garageSelect').disabled = selected;
   setText('garageSelect', selected ? 'TANLANGAN' : owned ? 'TANLASH' : 'SOTIB OLISH');
   setText('garageVehiclePrice', owned ? 'SIZNIKI' : 'NARXI: ' + formatMoney(vehicle.price));
@@ -99,6 +131,7 @@ function updateGaragePreview() {
 function openGarage() {
   gameState = 'garage';
   previewVehicleIndex = Math.max(0, VEHICLE_CATALOG.indexOf(selectedVehicle));
+  showTuning(false);
   updateGaragePreview();
   ui.setOverlayPanel('garagePanel');
 }
@@ -120,9 +153,101 @@ function selectGarageVehicle() {
     economy.selectVehicle(vehicle.id);
   }
   selectedVehicle = vehicle;
-  wheels = updatePlayerCar(THREE, car, selectedVehicle);
-  vehicleConfig = { ...VEHICLE_CONFIG, ...selectedVehicle.handling };
+  refreshPlayerVehicle();
   updateGaragePreview();
+}
+
+function refreshPlayerVehicle() {
+  wheels = updatePlayerCar(THREE, car, paintedVehicle(selectedVehicle));
+  vehicleConfig = tunedConfig(selectedVehicle);
+}
+
+// --- Tuning -----------------------------------------------------------------
+
+let previewPaint = null;
+
+function currentPaint() {
+  return paintedVehicle(VEHICLE_CATALOG[previewVehicleIndex]).paintColor;
+}
+
+// Trying a colour is free; only the buy button spends money.
+function tryPaint(color) {
+  previewPaint = color === currentPaint() ? null : color;
+  garage.setVehicle({ ...VEHICLE_CATALOG[previewVehicleIndex], paintColor: color });
+  setText('tuningStatus', '');
+  updateTuning();
+}
+
+function buyPreviewPaint() {
+  if (previewPaint === null) return;
+  finishTuningPurchase(economy.buyPaint(VEHICLE_CATALOG[previewVehicleIndex].id, previewPaint), 'RANG SOTIB OLINDI', true);
+}
+
+function showTuning(open) {
+  if (previewPaint !== null) {
+    previewPaint = null;
+    garage.setVehicle(paintedVehicle(VEHICLE_CATALOG[previewVehicleIndex]));
+  }
+  get('garageTuning').classList.toggle('hidden', !open);
+  get('garageShop').classList.toggle('hidden', open);
+  if (open) updateTuning();
+  setText('tuningStatus', '');
+}
+
+function finishTuningPurchase(result, message, isPaint = false) {
+  if (result.success) {
+    if (isPaint) previewPaint = null;
+    refreshPlayerVehicle();
+    updateGaragePreview();
+    // Buying an upgrade must not drop the colour that is being tried on.
+    if (previewPaint !== null) garage.setVehicle({ ...VEHICLE_CATALOG[previewVehicleIndex], paintColor: previewPaint });
+    updateTuning();
+    setText('tuningStatus', message);
+  } else if (result.reason === 'insufficient-funds') {
+    setText('tuningStatus', 'PUL YETMAYDI · YANA ' + formatMoney(result.missing) + ' KERAK');
+  }
+}
+
+const upgradeRows = UPGRADES.map((upgrade) => {
+  const row = document.createElement('div');
+  row.className = 'upgrade-row';
+  row.innerHTML = `<div><strong>${upgrade.name}</strong><small>${upgrade.effect}</small></div>
+    <div class="upgrade-pips">${'<i></i>'.repeat(MAX_UPGRADE_LEVEL)}</div><button type="button"></button>`;
+  const button = row.querySelector('button');
+  button.addEventListener('click', () => finishTuningPurchase(
+    economy.buyUpgrade(VEHICLE_CATALOG[previewVehicleIndex].id, upgrade.id), upgrade.name + ' KUCHAYTIRILDI'));
+  get('tuningUpgrades').append(row);
+  return { upgrade, button, pips: [...row.querySelectorAll('i')] };
+});
+
+const paintButtons = PAINT_COLORS.map((color, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.style.setProperty('--paint', '#' + color.toString(16).padStart(6, '0'));
+  button.setAttribute('aria-label', 'Rang ' + (index + 1));
+  button.addEventListener('click', () => tryPaint(color));
+  get('tuningPaints').append(button);
+  return { color, button };
+});
+
+function updateTuning() {
+  const vehicle = VEHICLE_CATALOG[previewVehicleIndex];
+  const { levels } = economy.getTuning(vehicle.id);
+  setText('tuningVehicle', vehicle.name);
+  for (const { upgrade, button, pips } of upgradeRows) {
+    const level = levels[upgrade.id] || 0;
+    const price = upgradePrice(level);
+    pips.forEach((pip, i) => pip.classList.toggle('on', i < level));
+    button.disabled = price === null;
+    button.textContent = price === null ? 'MAKS' : formatMoney(price);
+    button.setAttribute('aria-label', upgrade.name + ', daraja ' + level + ' / ' + MAX_UPGRADE_LEVEL + ', ' + button.textContent);
+  }
+  for (const { color, button } of paintButtons) {
+    button.setAttribute('aria-pressed', String(color === (previewPaint ?? currentPaint())));
+    button.classList.toggle('owned', color === currentPaint());
+  }
+  get('buyPaint').disabled = previewPaint === null;
+  setText('buyPaint', previewPaint === null ? 'RANG TANLANG' : 'RANGNI OLISH · ' + formatMoney(PAINT_PRICE));
 }
 
 // --- Race flow --------------------------------------------------------------
@@ -131,6 +256,7 @@ function startRace() {
   audio.unlock();
   mobileDisplay?.enterImmersiveMode();
   resetRace();
+  launchTimer.reset();
   cameraMode = defaultCameraMode;
   updateCameraLabels();
   beginCountdown(3);
@@ -155,8 +281,16 @@ function updateCountdown(now) {
   } else {
     audio.playGo();
     gameState = 'playing';
+    ui.showNotice('GO!', 700);
     ui.hideOverlay();
   }
+}
+
+function updateLaunch(now) {
+  const launch = launchTimer.update(now, countdownEndsAt, input.getThrottle());
+  if (!launch) return;
+  race.launch(launch.strength, vehicleConfig);
+  ui.showNotice(launch.text);
 }
 
 function pauseGame() {
@@ -246,6 +380,9 @@ const clickActions = {
   garagePrevious: () => browseGarage(-1),
   garageNext: () => browseGarage(1),
   garageSelect: selectGarageVehicle,
+  openTuning: () => showTuning(true),
+  buyPaint: buyPreviewPaint,
+  closeTuning: () => showTuning(false),
   openSettings,
   pauseSettings: openSettings,
   settingsBack: closeSettings,
@@ -274,7 +411,10 @@ const input = createInputManager({
     if (gameState === 'playing' || gameState === 'countdown') pauseGame();
     else if (gameState === 'paused') resumeGame();
     else if (gameState === 'settings') closeSettings();
-    else if (gameState === 'garage') showMainMenu();
+    else if (gameState === 'garage') {
+      if (get('garageTuning').classList.contains('hidden')) showMainMenu();
+      else showTuning(false);
+    }
   },
   onRestart: () => {
     if (['playing', 'paused', 'countdown'].includes(gameState)) startRace();
@@ -344,8 +484,14 @@ function animate(now) {
     return;
   }
 
+  if (gameState === 'menu' || (gameState === 'settings' && settingsReturnState === 'menu')) {
+    renderMenuScene(now);
+    return;
+  }
+
   if (gameState === 'countdown') updateCountdown(now);
   const playing = gameState === 'playing';
+  if (playing || gameState === 'countdown') updateLaunch(now);
   const { player } = race;
   const controls = playing ? {
     throttle: input.getThrottle(),
@@ -365,7 +511,7 @@ function animate(now) {
     rivalFleet.update(motion);
     particles.update(motion, renderer.domElement.height);
     world.follow(player.x, player.z);
-    cameraController.update({ dt, mode: cameraMode, state: player });
+    cameraController.update({ dt, mode: cameraMode, state: player, hood: selectedVehicle.hoodCamera });
   }
 
   if (now - lastHudUpdate >= 66) {
@@ -390,6 +536,7 @@ mobileDisplay = createMobileDisplay({
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  resizeMenuCamera();
   garage.resize(innerWidth, innerHeight);
   renderer.setSize(innerWidth, innerHeight);
 });

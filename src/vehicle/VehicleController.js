@@ -14,6 +14,8 @@ export function createVehicleState({ x = 0, z = 0, heading = 0 } = {}) {
     yawRate: 0,
     traction: 1,
     boost: 100,
+    launch: 0,
+    slipstream: 0,
     speed: 0,
     lateralVelocity: 0,
     slipAngle: 0,
@@ -38,11 +40,13 @@ export function updateVehiclePhysics(state, controls, config, dt, offRoad = fals
   const boosting = Boolean(controls.boosting) && throttle && state.boost > 0 && speed >= 0;
 
   // Pedals: brake slows the car first, then selects reverse.
-  const topSpeed = boosting ? config.maxBoostSpeed : config.maxForwardSpeed;
+  const draft = state.slipstream * config.slipstreamSpeed;
+  const topSpeed = (boosting ? config.maxBoostSpeed : config.maxForwardSpeed) + draft;
   if (throttle && !brake) {
     if (speed < 0) speed = Math.min(0, speed + config.braking * dt);
     else if (speed < topSpeed) {
-      const push = boosting ? config.boostAcceleration : config.acceleration;
+      const push = (boosting ? config.boostAcceleration : config.acceleration) *
+        (1 + state.slipstream * config.slipstreamPush + (state.launch > 0 ? state.launch * config.launchPush : 0));
       const fade = 1 - 0.8 * (speed / topSpeed) ** 2;
       speed = Math.min(topSpeed, speed + push * fade * dt);
     } else speed = Math.max(topSpeed, speed - 30 * dt);
@@ -92,7 +96,7 @@ export function updateVehiclePhysics(state, controls, config, dt, offRoad = fals
     forward = Math.sign(forward) * Math.sqrt(forward * forward + recovered);
   }
   lateral = kept;
-  forward = clamp(forward, -config.maxReverseSpeed / KMH, config.maxBoostSpeed / KMH);
+  forward = clamp(forward, -config.maxReverseSpeed / KMH, (config.maxBoostSpeed + config.slipstreamSpeed) / KMH);
 
   state.vx = -forward * Math.sin(state.heading) + lateral * Math.cos(state.heading);
   state.vz = -forward * Math.cos(state.heading) - lateral * Math.sin(state.heading);
@@ -102,8 +106,10 @@ export function updateVehiclePhysics(state, controls, config, dt, offRoad = fals
 
   // Drifting is the fast way to refill boost.
   state.drifting = state.speed > 45 && Math.abs(state.slipAngle) > 0.2 && !offRoad;
-  if (boosting) state.boost = Math.max(0, state.boost - 27 * dt);
+  if (boosting) state.boost = Math.max(0, state.boost - config.boostDrain * dt);
   else state.boost = Math.min(100, state.boost + (state.drifting ? 26 : 4) * dt);
   state.boosting = boosting;
+  state.launchLeft = Math.max(0, (state.launchLeft || 0) - dt);
+  if (state.launchLeft === 0) state.launch = 0;
   return state;
 }

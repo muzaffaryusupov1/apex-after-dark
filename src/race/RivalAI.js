@@ -4,9 +4,9 @@ const KMH = 3.6;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export const RIVAL_PROFILES = [
-  { vehicleId: 'nightfall-r', color: 0x176f9d, topSpeed: 214, acceleration: 34, cornering: 15.5, lane: -2.6 },
-  { vehicleId: 'vortex-m', color: 0xd5a12c, topSpeed: 208, acceleration: 33, cornering: 14.2, lane: 2.6 },
-  { vehicleId: 'apex-gt', color: 0xd8dde2, topSpeed: 202, acceleration: 31, cornering: 13.2, lane: -1.4 }
+  { vehicleId: 'laseta', color: 0x176f9d, topSpeed: 214, acceleration: 34, cornering: 15.5, lane: -2.6 },
+  { vehicleId: 'neksa', color: 0x15181c, topSpeed: 208, acceleration: 33, cornering: 14.2, lane: 2.6 },
+  { vehicleId: 'damaska', color: 0xf2f3f5, topSpeed: 202, acceleration: 31, cornering: 13.2, lane: -1.4 }
 ];
 
 // Corner limits plus a backward pass, so rivals brake before a corner and not inside it.
@@ -59,12 +59,12 @@ export function resetRival(rival, track) {
   syncBody(rival, track);
 }
 
-export function updateRival(rival, others, track, playerProgress, dt) {
+export function updateRival(rival, others, track, playerProgress, dt, paceScale = 1) {
   const { profile } = rival;
   const index = Math.floor(track.wrapDistance(rival.progress) / track.spacing) % track.samples.length;
   // Mild rubber banding keeps the pack close without making the result predetermined.
   const gap = playerProgress - rival.progress;
-  const pace = 1 + clamp(gap / 150, -1, 1) * 0.06;
+  const pace = (1 + clamp(gap / 150, -1, 1) * 0.06) * paceScale;
   let targetSpeed = rival.speeds[index] * pace;
 
   // Move to the inside of the corner, then look for traffic ahead.
@@ -82,7 +82,7 @@ export function updateRival(rival, others, track, playerProgress, dt) {
   const limit = track.halfWidth - 1.4;
   rival.targetLateral = clamp(wanted, -limit, limit);
 
-  const fade = 1 - 0.75 * clamp(rival.speed / (profile.topSpeed / KMH), 0, 1) ** 2;
+  const fade = 1 - 0.75 * clamp(rival.speed / ((profile.topSpeed * paceScale) / KMH), 0, 1) ** 2;
   if (rival.speed < targetSpeed) rival.speed = Math.min(targetSpeed, rival.speed + (profile.acceleration / KMH) * fade * dt);
   else rival.speed = Math.max(targetSpeed, rival.speed - 16 * dt);
 

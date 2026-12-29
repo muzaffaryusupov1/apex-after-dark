@@ -1,9 +1,23 @@
 import { createVehicleState, updateVehiclePhysics, refreshDerived } from '../vehicle/VehicleController.js';
 import { collideWithWalls, findCarContact, resolveCarContact } from './Collision.js';
+import { rivalPaceFor } from '../vehicle/Tuning.js';
 import { RIVAL_PROFILES, absorbCollision, createRival, gridSlot, resetRival, updateRival } from './RivalAI.js';
 
 export const RACE_CONFIG = { laps: 1, checkpoints: 6 };
 const STEP = 1 / 120;
+
+// How strongly the player is sheltered by a car ahead: 0 (clean air) to 1.
+export function draftStrength(player, rivals) {
+  if (player.speedKmh < 90) return 0;
+  let best = 0;
+  for (const rival of rivals) {
+    const gap = rival.progress - player.progress;
+    if (gap < 4 || gap > 32) continue;
+    const alignment = 1 - Math.max(0, Math.abs(rival.lateral - player.lateral) - 0.8) / 1.2;
+    best = Math.max(best, Math.min(alignment, (32 - gap) / 14, 1));
+  }
+  return Math.max(0, best);
+}
 
 // The whole race without rendering. Fixed steps make handling identical at any frame rate.
 export function createRaceSimulation(track) {
@@ -31,11 +45,15 @@ export function createRaceSimulation(track) {
   function step(controls, config) {
     const { player } = race;
     race.elapsed += STEP;
+    const draft = draftStrength({ speedKmh: player.speed, progress: race.progress, lateral: race.lateral }, rivals);
+    // Builds up quickly and lingers for a moment: long enough to slingshot past.
+    player.slipstream += (draft - player.slipstream) * (1 - Math.exp(-(draft > player.slipstream ? 4 : 1.5) * STEP));
     updateVehiclePhysics(player, controls, config, STEP, race.offRoad);
 
+    const paceScale = rivalPaceFor(config);
     const traffic = [...rivals, { progress: race.progress, lateral: race.lateral, speedMs: player.speed / 3.6 }];
     for (const rival of rivals) rival.speedMs = rival.speed;
-    for (const rival of rivals) updateRival(rival, traffic, track, race.progress, STEP);
+    for (const rival of rivals) updateRival(rival, traffic, track, race.progress, STEP, paceScale);
 
     for (let i = 0; i < rivals.length; i++) {
       const contact = findCarContact(player, rivals[i]);
@@ -84,6 +102,11 @@ export function createRaceSimulation(track) {
     }
   }
 
+  function launch(strength, config) {
+    race.player.launch = strength;
+    race.player.launchLeft = config.launchTime;
+  }
+
   reset();
-  return Object.assign(race, { reset, update });
+  return Object.assign(race, { reset, update, launch });
 }

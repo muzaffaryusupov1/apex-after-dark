@@ -6,6 +6,7 @@ import { buildSpeedProfile } from '../src/race/RivalAI.js';
 
 export const track = createTrack(TASHKENT_TRACK);
 export const configFor = (vehicle = VEHICLE_CATALOG[0]) => ({ ...VEHICLE_CONFIG, ...vehicle.handling });
+export const fullTuning = { engine: 3, tires: 3, brakes: 3, nitro: 3 };
 export const idle = { throttle: false, brake: false, handbrake: false, boosting: false, steerInput: 0 };
 
 // Keyboard-like driver: digital steering and pedals, aiming at a point ahead on the road.

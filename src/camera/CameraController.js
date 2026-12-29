@@ -6,10 +6,10 @@ export function createCameraController({ THREE, camera }) {
   let shake = 0;
   let roll = 0;
 
-  function update({ dt, mode, state }) {
+  function update({ dt, mode, state, hood = { y: 1.5, z: -0.75 } }) {
     const speed = Math.abs(state.speed);
     const boosting = state.boosting ? 1 : 0;
-    camera.fov = damp(camera.fov, (mode === 'cockpit' ? 70 : 62) + Math.min(speed / 270, 1) * 12 + boosting * 5, 4, dt);
+    camera.fov = damp(camera.fov, (mode === 'cockpit' ? 70 : 62) + Math.min(speed / 270, 1) * 12 + boosting * 5 + state.slipstream * 4, 4, dt);
 
     // Looking partly along the direction of travel makes drifts readable.
     const travel = state.heading - THREE.MathUtils.clamp(state.slipAngle, -0.7, 0.7) * 0.55;
@@ -22,8 +22,8 @@ export function createCameraController({ THREE, camera }) {
     if (mode === 'cockpit') {
       const sin = Math.sin(state.heading);
       const cos = Math.cos(state.heading);
-      camera.position.set(state.x - sin * 0.75 + dx, 1.5 + dy, state.z - cos * 0.75);
-      lookAt.set(state.x - sin * 30, 1.1, state.z - cos * 30);
+      camera.position.set(state.x + sin * hood.z + dx, hood.y + dy, state.z + cos * hood.z);
+      lookAt.set(state.x - sin * 30, hood.y - 0.4, state.z - cos * 30);
     } else {
       distance = damp(distance, 6.6 + Math.min(speed / 270, 1) * 1.5 + boosting * 0.6, 3, dt);
       const sin = Math.sin(heading);

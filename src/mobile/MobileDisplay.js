@@ -1,5 +1,5 @@
 export function createMobileDisplay({ promptElement, enableButton, onPortrait }) {
-  const mobileQuery = window.matchMedia('(pointer: coarse) and (max-width: 900px)');
+  const mobileQuery = window.matchMedia('(pointer: coarse) and (max-width: 950px)');
   const portraitQuery = window.matchMedia('(orientation: portrait)');
   let wasPortrait = portraitQuery.matches;
 

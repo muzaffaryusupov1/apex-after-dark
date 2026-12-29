@@ -1,18 +1,57 @@
+// "model" is a file in public/models; cars without one are built from code by VehicleFactory.
 export const VEHICLE_CATALOG = [
   {
-    id: 'apex-gt',
-    name: 'APEX GT',
-    category: 'KO‘CHA KUPESI',
-    modelKey: 'coupe',
+    id: 'neksa',
+    name: 'NEKSA',
+    category: 'XALQ SEDANI',
+    model: 'nexia',
+    modelKey: 'sedan',
     price: 0,
-    paintColor: 0xb52e27,
-    dimensions: { width: 2.02, length: 4.35, cabinWidth: 1.62 },
-    stats: { speed: 88, acceleration: 78, handling: 76, braking: 74 },
+    paintColor: 0xf2f3f5,
+    hoodCamera: { y: 1.2, z: -0.95 },
+    dimensions: { width: 1.96, length: 4.39, cabinWidth: 1.6 },
+    stats: { speed: 86, acceleration: 76, handling: 76, braking: 74 },
     handling: {
       maxForwardSpeed: 225,
       acceleration: 36,
       steeringAngle: 0.72,
       grip: 5.6,
+      braking: 95
+    }
+  },
+  {
+    id: 'damaska',
+    name: 'DAMASKA',
+    category: 'UCHAR MIKROAVTOBUS',
+    model: 'damas',
+    modelKey: 'sedan',
+    price: 1200,
+    paintColor: 0xf2f3f5,
+    hoodCamera: { y: 1.35, z: -1.8 },
+    dimensions: { width: 1.62, length: 3.77, cabinWidth: 1.5 },
+    stats: { speed: 80, acceleration: 86, handling: 82, braking: 78 },
+    handling: {
+      maxForwardSpeed: 216,
+      acceleration: 40,
+      steeringAngle: 0.8,
+      grip: 6.0,
+      braking: 102
+    }
+  },
+  {
+    id: 'apex-gt',
+    name: 'APEX GT',
+    category: 'KO‘CHA KUPESI',
+    modelKey: 'coupe',
+    price: 1500,
+    paintColor: 0xb52e27,
+    dimensions: { width: 2.02, length: 4.35, cabinWidth: 1.62 },
+    stats: { speed: 88, acceleration: 78, handling: 76, braking: 74 },
+    handling: {
+      maxForwardSpeed: 225,
+      acceleration: 38,
+      steeringAngle: 0.72,
+      grip: 5.8,
       braking: 112
     }
   },
@@ -29,6 +68,25 @@ export const VEHICLE_CATALOG = [
       maxForwardSpeed: 238,
       acceleration: 39,
       steeringAngle: 0.78,
+      grip: 6.2,
+      braking: 120
+    }
+  },
+  {
+    id: 'laseta',
+    name: 'LASETA',
+    category: 'KO‘CHA SPORTI',
+    model: 'lacetti',
+    modelKey: 'sedan',
+    price: 2800,
+    paintColor: 0x176f9d,
+    hoodCamera: { y: 1.25, z: -0.95 },
+    dimensions: { width: 1.9, length: 4.75, cabinWidth: 1.6 },
+    stats: { speed: 91, acceleration: 87, handling: 88, braking: 86 },
+    handling: {
+      maxForwardSpeed: 234,
+      acceleration: 41,
+      steeringAngle: 0.76,
       grip: 6.2,
       braking: 120
     }
