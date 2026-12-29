@@ -126,9 +126,9 @@ const input = createInputManager({
 function animate(now){
   requestAnimationFrame(animate);
   const dt=Math.min((now-last)/1000,.035);last=now;
-  const throttle=!!(keys.w||keys.arrowup), brake=!!(keys.s||keys.arrowdown);
-  handbrake=!!keys[' '];
-  const boosting=!!keys.shift && boost>0 && throttle && speed>=0;
+  const throttle=input.getThrottle(), brake=input.getBrake();
+  handbrake=input.getHandbrake();
+  const boosting=input.getBoosting(boost,speed);
   if(gameState==='countdown'){
     countdownRemaining-=dt;
     const count=Math.ceil(countdownRemaining);
