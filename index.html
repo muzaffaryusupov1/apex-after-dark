@@ -36,6 +36,22 @@ for(let i=0;i<70;i++){let z=-i*7-5;let cx=Math.sin((i*.7)*.055)*5;for(let side o
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r')reset()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let steerTouch=0;document.getElementById('left').onpointerdown=()=>steerTouch=-1;document.getElementById('right').onpointerdown=()=>steerTouch=1;for(let id of ['left','right'])document.getElementById(id).onpointerup=()=>steerTouch=0;
 
+// Vehicle tuning: centralized values make future handling iterations easier.
+const VEHICLE_CONFIG={
+  maxForwardSpeed:225,
+  maxReverseSpeed:38,
+  acceleration:36,
+  boostAcceleration:58,
+  braking:112,
+  reverseAcceleration:18,
+  coastDrag:5.5,
+  rollingDrag:0.035,
+  steeringAngle:0.72,
+  steeringResponse:10.5,
+  grip:5.6,
+  handbrakeGrip:1.25,
+  offRoadDrag:48
+};
 let running=false,speed=0,offset=0,lateralVelocity=0,distance=0,elapsed=0,best=Number(localStorage.apexBest||0);
 let steerAngle=0,boost=100,handbrake=false,last=performance.now();
 document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
@@ -54,54 +70,62 @@ const clamp=THREE.MathUtils.clamp;
 function animate(now){
   requestAnimationFrame(animate);
   const dt=Math.min((now-last)/1000,.035);last=now;
-  const throttle=keys.w||keys.arrowup, brake=keys.s||keys.arrowdown;
+  const throttle=!!(keys.w||keys.arrowup), brake=!!(keys.s||keys.arrowdown);
   handbrake=!!keys[' '];
-  const boosting=!!keys.shift && boost>0 && throttle;
+  const boosting=!!keys.shift && boost>0 && throttle && speed>=0;
   if(running){
     elapsed+=dt;
-    const topSpeed=boosting?270:225;
-    const engineForce=boosting?58:34;
-    if(throttle)speed+=engineForce*dt;
-    else speed-= (4.5+speed*.035)*dt;
-    if(brake)speed-=82*dt;
-    speed=clamp(speed,0,topSpeed);
-    if(boosting)boost=Math.max(0,boost-27*dt); else boost=Math.min(100,boost+9*dt);
 
-    const steerInput=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0) || steerTouch;
-    const speedFactor=clamp(speed/85,.18,1);
-    const targetSteer=steerInput*0.82*speedFactor;
-    // Faster steering response so keyboard input feels immediate.
-    steerAngle=THREE.MathUtils.damp(steerAngle,targetSteer,handbrake?5.5:12.5,dt);
+    // Pedals: S brakes while moving forward, then selects reverse after stopping.
+    if(throttle){
+      if(speed<0) speed=Math.min(0,speed+VEHICLE_CONFIG.braking*dt);
+      else speed+= (boosting?VEHICLE_CONFIG.boostAcceleration:VEHICLE_CONFIG.acceleration)*dt;
+    } else if(brake){
+      if(speed>0) speed=Math.max(0,speed-VEHICLE_CONFIG.braking*dt);
+      else speed-=VEHICLE_CONFIG.reverseAcceleration*dt;
+    } else {
+      const drag=VEHICLE_CONFIG.coastDrag+Math.abs(speed)*VEHICLE_CONFIG.rollingDrag;
+      if(speed>0) speed=Math.max(0,speed-drag*dt);
+      else speed=Math.min(0,speed+drag*dt);
+    }
+    speed=clamp(speed,-VEHICLE_CONFIG.maxReverseSpeed,boosting?270:VEHICLE_CONFIG.maxForwardSpeed);
+    if(boosting)boost=Math.max(0,boost-27*dt); else boost=Math.min(100,boost+10*dt);
 
-    // A simple vehicle-dynamics model: steering creates lateral velocity;
-    // grip damps it, while the handbrake deliberately reduces rear grip.
-    const grip=handbrake?1.15:5.8;
-    const lateralForce=Math.sin(steerAngle)*speed*.065;
-    lateralVelocity+=lateralForce*dt*5.2;
+    const steerInput=((keys.a||keys.arrowleft)?-1:0)+((keys.d||keys.arrowright)?1:0) || steerTouch;
+    const direction=speed<0?-1:1;
+    const speedFactor=clamp(Math.abs(speed)/75,.16,1);
+    const targetSteer=steerInput*VEHICLE_CONFIG.steeringAngle*speedFactor;
+    steerAngle=THREE.MathUtils.damp(steerAngle,targetSteer,handbrake?6.5:VEHICLE_CONFIG.steeringResponse,dt);
+
+    // Lateral grip controls how quickly the car settles after steering or drifting.
+    const grip=handbrake?VEHICLE_CONFIG.handbrakeGrip:VEHICLE_CONFIG.grip;
+    const lateralForce=Math.sin(steerAngle)*speed*.064*direction;
+    lateralVelocity+=lateralForce*dt*5.0;
     lateralVelocity*=Math.exp(-grip*dt);
-    if(handbrake && Math.abs(steerInput)>0) lateralVelocity+=steerInput*speed*.018*dt;
+    if(handbrake && Math.abs(steerInput)>0) lateralVelocity+=steerInput*Math.abs(speed)*.022*dt*direction;
     offset+=lateralVelocity*dt;
-    // Keep the car inside the road corridor; the soft clamp avoids abrupt teleporting.
     offset=clamp(offset,-4.45,4.45);
 
-    // Road curvature gently influences the car's heading and the visual road.
     const bend=curveAt(distance*1000);
     const roadCenter=bend*.18;
     car.position.x=offset-roadCenter;
     car.position.z=3.3;
-    const slip=clamp(lateralVelocity*.025,-.22,.22);
-    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-slip-steerInput*.018,4.5,dt);
-    car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steerAngle*.32,4,dt);
+    const slip=clamp(lateralVelocity*.025,-.24,.24);
+    car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-slip-steerInput*.016*direction,4.8,dt);
+    car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steerAngle*.34*direction,4.5,dt);
     car.rotation.x=THREE.MathUtils.damp(car.rotation.x,Math.abs(steerInput)*-.012,3,dt);
 
-    distance+=speed*dt/3600;
+    distance+=Math.abs(speed)*dt/3600;
     for(let i=0;i<segments.length;i++){
-      const d=(i*5-(distance*1000)%500+500)%500;
+      const d=((i*5-(distance*1000)%500)+500)%500;
       segments[i].position.z=3.3-d;
       segments[i].position.x=curveAt(distance*1000+d)*.18;
     }
     const offRoad=Math.abs(offset)>4.05;
-    if(offRoad)speed=Math.max(0,speed-(handbrake?65:42)*dt);
+    if(offRoad){
+      const slowdown=VEHICLE_CONFIG.offRoadDrag*dt;
+      speed=speed>0?Math.max(0,speed-slowdown):Math.min(0,speed+slowdown);
+    }
     scene.fog.density=.011+speed*.000007;
     for(let w=0;w<wheels.length;w+=2){
       wheels[w].rotation.x-=speed*dt*.042;
@@ -113,11 +137,11 @@ function animate(now){
     camera.position.y=THREE.MathUtils.damp(camera.position.y,5.15+speed*.0025,2,dt);
     camera.position.z=THREE.MathUtils.damp(camera.position.z,11+speed*.006,2,dt);
     camera.lookAt(car.position.x*.55,.8,-8);
-    document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP')));
+    document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
     if(distance>best){best=distance;localStorage.apexBest=best;}
   }
-  document.getElementById('speed').textContent=String(Math.round(speed)).padStart(3,'0');
-  document.getElementById('meter').style.width=(speed/270*100)+'%';
+  document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
+  document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
   document.getElementById('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
   document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
   renderer.render(scene,camera);
