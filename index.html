@@ -4,10 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>APEX — Night Run | Handling Update 03</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eef5f7;font-family:Inter,ui-sans-serif,system-ui,Arial}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}.brand{font-size:12px;letter-spacing:.32em;font-weight:800;color:#9fb5c0}.brand b{color:#f3b65c}.stat{display:flex;gap:28px;text-align:right}.stat small{display:block;color:#91a6b1;font-size:9px;letter-spacing:.2em}.stat strong{font-size:24px;font-weight:650}.bottom{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:end;color:#a9bac2;font-size:11px;letter-spacing:.08em}.keys{line-height:1.8}.speed{font-size:42px;font-weight:750;color:#fff;line-height:1}.speed small{font-size:10px;color:#a9bac2;letter-spacing:.18em;margin-left:5px}.bar{width:140px;height:3px;background:#31424b;margin-top:9px}.bar i{display:block;height:100%;width:0;background:#f3b65c}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#071019aa,#071019dd);z-index:5}.panel{text-align:center;padding:30px;max-width:540px}.eyebrow{font-size:10px;letter-spacing:.4em;color:#eab66d}.panel h1{font-size:clamp(42px,8vw,76px);letter-spacing:.07em;line-height:.95;margin:18px 0 12px}.panel p{color:#a9bac2;line-height:1.7;font-size:13px}.panel button{pointer-events:auto;margin-top:18px;border:0;background:#e8ad5c;color:#101820;padding:15px 34px;font-weight:850;letter-spacing:.18em;cursor:pointer}.panel button:hover{background:#ffd08a}.hint{font-size:10px!important;letter-spacing:.1em;margin-top:18px}.menu-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px}.panel button.secondary{background:transparent;border:1px solid #71838d;color:#d9e3e8}.panel button.secondary:hover{background:#1c2b35}.panel button{min-width:155px}.menu-view{display:block}.hidden{display:none!important}#countdown{font-size:clamp(76px,18vw,150px);font-weight:900;letter-spacing:.04em;color:#f3b65c;text-shadow:0 8px 35px #000;line-height:1}#overlay .panel{width:min(92vw,600px)}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px auto;max-width:360px;color:#c5d0d6;font-size:12px;letter-spacing:.1em}.setting-row button{margin:0;min-width:130px;padding:12px 16px}#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}#mobile button{pointer-events:auto;width:62px;height:62px;border:1px solid #ffffff55;border-radius:50%;background:#10202c99;color:white;font-size:22px;touch-action:none}@media(max-width:700px){.top{left:15px;right:15px;top:14px}.stat{gap:12px}.stat strong{font-size:18px}.bottom{left:15px;right:15px;bottom:15px}.keys{display:none}#mobile{display:flex}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071019;color:#eef5f7;font-family:Inter,ui-sans-serif,system-ui,Arial}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 12px #000}.brand{font-size:12px;letter-spacing:.32em;font-weight:800;color:#9fb5c0}.brand b{color:#f3b65c}.stat{display:flex;gap:28px;text-align:right}.stat small{display:block;color:#91a6b1;font-size:9px;letter-spacing:.2em}.stat strong{font-size:24px;font-weight:650}.bottom{position:absolute;bottom:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:end;color:#a9bac2;font-size:11px;letter-spacing:.08em}.keys{line-height:1.8}.speed{font-size:42px;font-weight:750;color:#fff;line-height:1}.speed small{font-size:10px;color:#a9bac2;letter-spacing:.18em;margin-left:5px}.bar{width:140px;height:3px;background:#31424b;margin-top:9px}.bar i{display:block;height:100%;width:0;background:#f3b65c}#raceProgress{position:fixed;top:75px;left:26px;right:26px;height:3px;background:#ffffff25;z-index:2;opacity:0;transition:opacity .2s}#raceProgressFill{height:100%;width:0;background:#eab66d;transition:width .12s linear}#checkpointStatus{position:fixed;top:88px;left:26px;color:#eab66d;font-size:9px;letter-spacing:.18em;text-shadow:0 2px 10px #000;opacity:0}#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#071019aa,#071019dd);z-index:5}.panel{text-align:center;padding:30px;max-width:540px}.eyebrow{font-size:10px;letter-spacing:.4em;color:#eab66d}.panel h1{font-size:clamp(42px,8vw,76px);letter-spacing:.07em;line-height:.95;margin:18px 0 12px}.panel p{color:#a9bac2;line-height:1.7;font-size:13px}.panel button{pointer-events:auto;margin-top:18px;border:0;background:#e8ad5c;color:#101820;padding:15px 34px;font-weight:850;letter-spacing:.18em;cursor:pointer}.panel button:hover{background:#ffd08a}.hint{font-size:10px!important;letter-spacing:.1em;margin-top:18px}.result-stats{display:flex;justify-content:center;gap:28px;margin:26px 0}.result-stats strong{display:block;font-size:28px;color:#fff}.result-stats span{display:block;font-size:9px;letter-spacing:.16em;color:#9fb5c0;margin-top:5px}.menu-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px}.panel button.secondary{background:transparent;border:1px solid #71838d;color:#d9e3e8}.panel button.secondary:hover{background:#1c2b35}.panel button{min-width:155px}.menu-view{display:block}.hidden{display:none!important}#countdown{font-size:clamp(76px,18vw,150px);font-weight:900;letter-spacing:.04em;color:#f3b65c;text-shadow:0 8px 35px #000;line-height:1}#overlay .panel{width:min(92vw,600px)}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px auto;max-width:360px;color:#c5d0d6;font-size:12px;letter-spacing:.1em}.setting-row button{margin:0;min-width:130px;padding:12px 16px}#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}#mobile button{pointer-events:auto;width:62px;height:62px;border:1px solid #ffffff55;border-radius:50%;background:#10202c99;color:white;font-size:22px;touch-action:none}@media(max-width:700px){.top{left:15px;right:15px;top:14px}.stat{gap:12px}.stat strong{font-size:18px}.bottom{left:15px;right:15px;bottom:15px}.keys{display:none}#mobile{display:flex}}
 </style></head>
 <body>
-<div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>BEST DISTANCE</small><strong id="best">0.0 <small>KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
+<div id="raceProgress"><div id="raceProgressFill"></div></div><div id="checkpointStatus">CHECKPOINT 0 / 6</div>
+<div id="hud"><div class="top"><div class="brand">A P E X <b> / </b> MOTORSPORT</div><div class="stat"><div><small>POSITION</small><strong id="position">1 / 4</strong></div><div><small>RACE DISTANCE</small><strong id="raceDistance">0.0 <small>/ 3.0 KM</small></strong></div><div><small>TIME</small><strong id="time">00:00</strong></div></div></div><div class="bottom"><div class="keys">W / ↑ THROTTLE &nbsp; S / ↓ BRAKE<br>A D / ← → STEER &nbsp; SPACE HANDBRAKE<br>C CAMERA SWITCH</div><div><div id="cameraMode" style="font-size:9px;letter-spacing:.16em;margin-bottom:12px;color:#eab66d;text-align:right">CHASE CAMERA · C TO SWITCH</div><div class="speed"><span id="speed">000</span><small>KM/H</small></div><div style="font-size:9px;letter-spacing:.16em;margin-top:7px;color:#eab66d" id="driveState">ROAD GRIP</div><div class="bar"><i id="meter"></i></div></div></div></div>
 <div id="mobile"><button id="left">◀</button><button id="right">▶</button></div>
 <div id="overlay">
   <div class="panel" id="mainMenu">
@@ -30,7 +31,13 @@
     <p class="hint">CHANGE CAMERA DURING A DRIVE WITH C</p>
     <div class="menu-actions"><button id="settingsBack">BACK</button></div>
   </div>
-  <div class="panel hidden" id="countdownPanel"><div class="eyebrow">GET READY</div><div id="countdown">3</div><p>THE NIGHT IS YOURS.</p></div>
+  <div class="panel hidden" id="countdownPanel"><div class="eyebrow">GET READY</div><div id="countdown">3</div><p>3 KM SPRINT · 3 RIVALS</p></div>
+  <div class="panel hidden" id="resultsMenu">
+    <div class="eyebrow">RACE COMPLETE</div><h1 id="resultTitle">FINISH</h1>
+    <p id="resultMessage">You made it to the finish line.</p>
+    <div class="result-stats"><div><strong id="resultPosition">1 / 4</strong><span>POSITION</span></div><div><strong id="resultTime">00:00</strong><span>RACE TIME</span></div></div>
+    <div class="menu-actions"><button id="raceAgain">RACE AGAIN</button><button class="secondary" id="resultsMenuButton">MAIN MENU</button></div>
+  </div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -52,11 +59,54 @@ const paint=new THREE.MeshStandardMaterial({color:0xb52e27,metalness:.72,roughne
 function box(parent,w,h,d,mat,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 box(car,2.05,.55,4.2,paint,0,.72,0);box(car,1.65,.68,1.95,paint,0,1.22,-.35);let wind=box(car,1.55,.53,1.45,glass,0,1.28,-.43);wind.rotation.x=-.12;box(car,1.8,.12,.5,paint,0,.98,-1.78);box(car,1.8,.12,.45,paint,0,.98,1.82);
 for(let x of [-.76,.76]){let head=new THREE.SpotLight(0xe6f2ff,95,48,.34,0.55,1.2);head.position.set(x,.8,-2.05);head.target.position.set(x*.8,.2,-28);car.add(head);car.add(head.target);let lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.13,.04),new THREE.MeshBasicMaterial({color:0xeaf5ff}));lamp.position.set(x,.83,-2.12);car.add(lamp);let tail=new THREE.Mesh(new THREE.BoxGeometry(.48,.13,.04),new THREE.MeshBasicMaterial({color:0xff2c22}));tail.position.set(x,.82,2.12);car.add(tail)}
-const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;car.add(w);let r=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.29,12),rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);car.add(r);wheels.push(w,r)}
+const wheels=[];for(let x of [-1.03,1.03])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;car.add(w);let r=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.29,12),rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);car.add(r)}
+function createRivalCar(color){
+  const rival=new THREE.Group();
+  const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.68,roughness:.3});
+  const glassMat=new THREE.MeshStandardMaterial({color:0x152630,metalness:.45,roughness:.2});
+  const tireMat=new THREE.MeshStandardMaterial({color:0x080b0d,roughness:.95});
+  const wheelMat=new THREE.MeshStandardMaterial({color:0x9aa5aa,metalness:.8,roughness:.28});
+  box(rival,2.02,.55,4.1,bodyMat,0,.72,0);
+  box(rival,1.62,.65,1.9,bodyMat,0,1.2,-.32);
+  box(rival,1.52,.48,1.4,glassMat,0,1.27,-.38);
+  for(const x of [-1.02,1.02])for(const z of [-1.32,1.32]){
+    const tire=new THREE.Mesh(new THREE.CylinderGeometry(.41,.41,.27,14),tireMat);
+    tire.rotation.z=Math.PI/2;tire.position.set(x,.42,z);rival.add(tire);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.28,12),wheelMat);
+    hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);rival.add(hub);
+  }
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.05),new THREE.MeshBasicMaterial({color:0xff3328}));
+  tail.position.set(0,.83,2.08);rival.add(tail);
+  scene.add(rival);return rival;
+}
+const rivalColors=[0x176f9d,0xd5a12c,0x555b68];
+const rivalLanes=[-2.25,2.25,-2.25];
+bots=rivalColors.map((color,i)=>({
+  mesh:createRivalCar(color),
+  progressKm:[-.012,-.026,-.04][i],
+  baseSpeed:[178,188,198][i],
+  lane:rivalLanes[i],
+  phase:i*1.7
+}));
+const finishGate=new THREE.Group();
+const gateMat=new THREE.MeshStandardMaterial({color:0xd6a04f,metalness:.55,roughness:.38,emissive:0x2b1605});
+for(const x of [-7,7]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.28,5.8,.28),gateMat);
+  post.position.set(x,2.9,0);finishGate.add(post);
+}
+const gateBeam=new THREE.Mesh(new THREE.BoxGeometry(14.3,.38,.42),gateMat);
+gateBeam.position.y=5.65;finishGate.add(gateBeam);
+const finishText=new THREE.Mesh(new THREE.BoxGeometry(5.4,.62,.12),new THREE.MeshBasicMaterial({color:0xf5e5c6}));
+finishText.position.set(0,5.1,-.24);finishGate.add(finishText);
+finishGate.visible=false;scene.add(finishGate);
 // Small reflective roadside posts.
 for(let i=0;i<70;i++){let z=-i*7-5;let cx=Math.sin((i*.7)*.055)*5;for(let side of [-1,1]){let p=new THREE.Mesh(new THREE.BoxGeometry(.12,.75,.12),new THREE.MeshStandardMaterial({color:0xb9c4c8,emissive:0x18242a}));p.position.set(cx+side*6.05,.38,z);scene.add(p)}}
 let cameraMode='chase';
 let defaultCameraMode='chase';
+const RACE_CONFIG={distanceKm:3,checkpointKm:.5,botCount:3};
+let bots=[];
+let racePosition=1;
+let lastCheckpoint=0;
 let gameState='menu';
 let countdownRemaining=0;
 function getGameKey(e){
@@ -110,7 +160,7 @@ let steerAngle=0,boost=100,handbrake=false,last=performance.now();
 document.getElementById('best').innerHTML=best.toFixed(1)+' <small>KM</small>';
 function setOverlayPanel(panelId){
   document.getElementById('overlay').style.display='grid';
-  for(const id of ['mainMenu','pauseMenu','settingsMenu','countdownPanel'])document.getElementById(id).classList.toggle('hidden',id!==panelId);
+  for(const id of ['mainMenu','pauseMenu','settingsMenu','countdownPanel','resultsMenu'])document.getElementById(id).classList.toggle('hidden',id!==panelId);
 }
 function updateCameraSetting(){
   const button=document.getElementById('cameraSetting');
@@ -134,6 +184,10 @@ function openSettings(){
 function startCountdown(restart=false){
   if(restart){
     speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
+    racePosition=1;lastCheckpoint=0;
+    bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
+    document.getElementById('raceProgress').style.opacity='1';
+    document.getElementById('checkpointStatus').style.opacity='1';
     car.position.set(0,0,3.3);car.rotation.set(0,0,0);
   }
   cameraMode=defaultCameraMode;updateCameraLabels();updateCameraSetting();
@@ -149,7 +203,23 @@ function resumeGame(){
   if(gameState!=='paused')return;
   gameState='playing';running=true;document.getElementById('overlay').style.display='none';last=performance.now();
 }
-function reset(){showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;car.position.set(0,0,3.3);car.rotation.set(0,0,0);}
+function reset(){
+  showMainMenu();speed=0;offset=0;lateralVelocity=0;steerAngle=0;distance=0;elapsed=0;boost=100;
+  racePosition=1;lastCheckpoint=0;bots.forEach((bot,i)=>{bot.progressKm=[-.012,-.026,-.04][i];bot.mesh.visible=true;});
+  document.getElementById('raceProgress').style.opacity='0';document.getElementById('checkpointStatus').style.opacity='0';
+  car.position.set(0,0,3.3);car.rotation.set(0,0,0);
+}
+function finishRace(){
+  gameState='results';running=false;
+  const placeSuffix=racePosition===1?'ST':racePosition===2?'ND':racePosition===3?'RD':'TH';
+  document.getElementById('resultTitle').textContent=racePosition===1?'YOU WIN':racePosition===2?'2ND PLACE':racePosition===3?'3RD PLACE':'RACE COMPLETE';
+  document.getElementById('resultMessage').textContent=racePosition===1?'Clean run. You own the night.':'The race is over. Tune your line and take another shot.';
+  document.getElementById('resultPosition').textContent=racePosition+' / 4';
+  document.getElementById('resultTime').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
+  setOverlayPanel('resultsMenu');
+}
+document.getElementById('raceAgain').onclick=()=>startCountdown(true);
+document.getElementById('resultsMenuButton').onclick=reset;
 document.getElementById('start').onclick=()=>startCountdown(true);
 document.getElementById('resume').onclick=resumeGame;
 document.getElementById('restart').onclick=()=>startCountdown(true);
@@ -220,7 +290,7 @@ function animate(now){
     car.rotation.y=THREE.MathUtils.damp(car.rotation.y,-steerAngle*.34*direction,4.5,dt);
     car.rotation.x=THREE.MathUtils.damp(car.rotation.x,Math.abs(steerInput)*-.012,3,dt);
 
-    distance+=Math.abs(speed)*dt/3600;
+    distance+=Math.max(0,speed)*dt/3600;
     for(let i=0;i<segments.length;i++){
       const d=((i*5-(distance*1000)%500)+500)%500;
       segments[i].position.z=3.3-d;
@@ -238,6 +308,32 @@ function animate(now){
     }
     document.getElementById('driveState').textContent=offRoad?'OFF ROAD':(handbrake?'HANDBRAKE':(speed<0?'REVERSE':(boosting?'BOOST ACTIVE':(Math.abs(lateralVelocity)>2.4?'SLIDING':'ROAD GRIP'))));
     if(distance>best){best=distance;localStorage.apexBest=best;}
+    // Rival drivers advance along the same rolling road; progress is measured in kilometres.
+    for(const bot of bots){
+      const pace=bot.baseSpeed+Math.sin(elapsed*.42+bot.phase)*5;
+      bot.progressKm=Math.min(RACE_CONFIG.distanceKm,bot.progressKm+pace*dt/3600);
+      const relativeMeters=(bot.progressKm-distance)*1000;
+      bot.mesh.position.set(curveAt(bot.progressKm*1000)*.18+bot.lane,.02,3.3-relativeMeters);
+      bot.mesh.rotation.y=-Math.cos(bot.progressKm*1000*.0009)*.012;
+      bot.mesh.visible=relativeMeters>-420&&relativeMeters<420;
+    }
+    const standings=[{progress:distance},...bots.map(bot=>({progress:bot.progressKm}))].sort((a,b)=>b.progress-a.progress);
+    racePosition=standings.findIndex(entry=>entry.progress===distance)+1;
+    document.getElementById('position').textContent=racePosition+' / 4';
+    document.getElementById('raceDistance').innerHTML=distance.toFixed(2)+' <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';
+    document.getElementById('raceProgressFill').style.width=(clamp(distance/RACE_CONFIG.distanceKm,0,1)*100)+'%';
+    const checkpoint=Math.min(6,Math.floor(distance/RACE_CONFIG.checkpointKm));
+    if(checkpoint>lastCheckpoint){
+      lastCheckpoint=checkpoint;
+      const status=document.getElementById('checkpointStatus');
+      status.textContent=checkpoint>=6?'FINAL SECTOR':'CHECKPOINT '+checkpoint+' / 6';
+    }
+    const remaining=RACE_CONFIG.distanceKm-distance;
+    finishGate.visible=remaining<=.45&&remaining>=-.01;
+    if(finishGate.visible){
+      finishGate.position.set(curveAt(RACE_CONFIG.distanceKm*1000)*.18,0,3.3-remaining*1000);
+    }
+    if(distance>=RACE_CONFIG.distanceKm)finishRace();
   }
   document.getElementById('speed').textContent=String(Math.round(Math.abs(speed))).padStart(3,'0');
   document.getElementById('meter').style.width=(Math.abs(speed)/270*100)+'%';
@@ -276,6 +372,7 @@ function animate(now){
 }
 document.getElementById('cameraMode').textContent='CHASE CAMERA · C TO SWITCH';
 showMainMenu();
+document.getElementById('raceDistance').innerHTML='0.00 <small>/ '+RACE_CONFIG.distanceKm.toFixed(1)+' KM</small>';
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
