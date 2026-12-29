@@ -1,112 +1,135 @@
+import { createEngineSound } from './EngineSound.js';
+import { createGearbox } from './Gearbox.js';
+
+// Every sound is synthesised, so there are no audio files to download or license.
 export function createAudioManager() {
   let context = null;
-  let masterGain = null;
-  let engineGain = null;
-  let windGain = null;
-  let tireGain = null;
-  let boostGain = null;
-  let enginePrimary = null;
-  let engineHarmonic = null;
-  let boostOscillator = null;
-  let engineFilter = null;
-  let windFilter = null;
-  let tireFilter = null;
+  let master = null;
+  let noise = null;
+  let wind = null;
+  let squeal = null;
+  let nitro = null;
+  let engine = null;
+  let profile = null;
+  let gearbox = null;
   let volume = 0.55;
+  let wasThrottle = false;
+  let wasBoosting = false;
+
+  // Looping noise through band-pass filters; one gain controls the result.
+  function createNoiseLayer(bands) {
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const output = context.createGain();
+    output.gain.value = 0;
+    const filters = bands.map(([frequency, q, level]) => {
+      const filter = context.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      const gain = context.createGain();
+      gain.gain.value = level;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(output);
+      return filter;
+    });
+    output.connect(master);
+    source.start();
+    return { gain: output.gain, filters };
+  }
 
   function ensureContext() {
     if (context) return true;
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return false;
-
     try {
       context = new AudioContextClass();
-      masterGain = context.createGain();
-      masterGain.gain.value = volume;
-      masterGain.connect(context.destination);
+      master = context.createGain();
+      master.gain.value = volume;
+      // Keeps crashes, nitro and a screaming engine together from clipping.
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = -12;
+      limiter.ratio.value = 8;
+      limiter.attack.value = 0.004;
+      limiter.release.value = 0.18;
+      master.connect(limiter);
+      limiter.connect(context.destination);
 
-      engineFilter = context.createBiquadFilter();
-      engineFilter.type = 'lowpass';
-      engineFilter.frequency.value = 620;
-      engineGain = context.createGain();
-      engineGain.gain.value = 0;
-      engineFilter.connect(engineGain);
-      engineGain.connect(masterGain);
-
-      enginePrimary = context.createOscillator();
-      enginePrimary.type = 'sawtooth';
-      enginePrimary.frequency.value = 42;
-      enginePrimary.connect(engineFilter);
-      enginePrimary.start();
-
-      engineHarmonic = context.createOscillator();
-      engineHarmonic.type = 'triangle';
-      engineHarmonic.frequency.value = 84;
-      const harmonicGain = context.createGain();
-      harmonicGain.gain.value = 0.22;
-      engineHarmonic.connect(harmonicGain);
-      harmonicGain.connect(engineFilter);
-      engineHarmonic.start();
-
-      const noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-      const noiseData = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1;
-      const noiseSource = context.createBufferSource();
-      noiseSource.buffer = noiseBuffer;
-      noiseSource.loop = true;
-
-      windFilter = context.createBiquadFilter();
-      windFilter.type = 'highpass';
-      windFilter.frequency.value = 420;
-      windGain = context.createGain();
-      windGain.gain.value = 0;
-      noiseSource.connect(windFilter);
-      windFilter.connect(windGain);
-      windGain.connect(masterGain);
-
-      tireFilter = context.createBiquadFilter();
-      tireFilter.type = 'bandpass';
-      tireFilter.frequency.value = 1250;
-      tireFilter.Q.value = 0.7;
-      tireGain = context.createGain();
-      tireGain.gain.value = 0;
-      noiseSource.connect(tireFilter);
-      tireFilter.connect(tireGain);
-      tireGain.connect(masterGain);
-      noiseSource.start();
-
-      boostOscillator = context.createOscillator();
-      boostOscillator.type = 'square';
-      boostOscillator.frequency.value = 95;
-      boostGain = context.createGain();
-      boostGain.gain.value = 0;
-      boostOscillator.connect(boostGain);
-      boostGain.connect(masterGain);
-      boostOscillator.start();
+      noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      wind = createNoiseLayer([[500, 0.5, 1]]);
+      squeal = createNoiseLayer([[880, 14, 2.4], [1320, 18, 1.8], [2150, 10, 0.7]]);
+      nitro = createNoiseLayer([[700, 0.8, 1], [2600, 0.9, 0.6]]);
+      startEngine();
       return true;
-    } catch {
+    } catch (error) {
+      console.warn('Ovoz ishga tushmadi', error);
       context = null;
       return false;
     }
+  }
+
+  function startEngine() {
+    engine?.dispose();
+    engine = profile ? createEngineSound(context, master, profile) : null;
+  }
+
+  function setEngine(nextProfile) {
+    if (profile === nextProfile) return;
+    profile = nextProfile;
+    gearbox = createGearbox(profile);
+    if (context) startEngine();
   }
 
   function setParam(param, value, timeConstant = 0.08) {
     if (param && context) param.setTargetAtTime(value, context.currentTime, timeConstant);
   }
 
-  function playTone(frequency, duration, type = 'sine', peak = 0.12, delay = 0) {
+  function fadeOut(peak, duration, startAt) {
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.0001, startAt);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), startAt + 0.006);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+    envelope.connect(master);
+    return envelope;
+  }
+
+  function playTone(frequency, duration, type = 'sine', peak = 0.12, delay = 0, endFrequency = frequency) {
     if (!context) return;
     const startAt = context.currentTime + delay;
     const oscillator = context.createOscillator();
-    const envelope = context.createGain();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, startAt);
-    envelope.gain.setValueAtTime(0.0001, startAt);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), startAt + 0.012);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-    oscillator.connect(envelope);
-    envelope.connect(masterGain);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startAt + duration);
+    oscillator.connect(fadeOut(peak, duration, startAt));
     oscillator.start(startAt);
     oscillator.stop(startAt + duration + 0.025);
+  }
+
+  function playNoise({ frequency, q = 0.8, type = 'bandpass', duration, peak, delay = 0 }) {
+    if (!context) return;
+    const startAt = context.currentTime + delay;
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    const filter = context.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    source.connect(filter);
+    filter.connect(fadeOut(peak, duration, startAt));
+    source.start(startAt, Math.random() * 1.5);
+    source.stop(startAt + duration + 0.025);
+  }
+
+  // Unburnt fuel popping in the exhaust of the sportier cars.
+  function playCrackle(count) {
+    for (let i = 0; i < count; i++) {
+      const delay = 0.04 + i * 0.07 + Math.random() * 0.05;
+      playNoise({ frequency: 420 + Math.random() * 500, q: 1.2, duration: 0.05, peak: profile.crackle * (0.6 + Math.random() * 0.4), delay });
+    }
   }
 
   function unlock() {
@@ -115,36 +138,50 @@ export function createAudioManager() {
 
   function setVolume(nextVolume) {
     volume = Math.min(1, Math.max(0, Number(nextVolume) || 0));
-    setParam(masterGain?.gain, volume, 0.04);
+    setParam(master?.gain, volume, 0.04);
   }
 
-  function update({ speed = 0, throttle = false, boosting = false, lateralVelocity = 0, active = false }) {
-    if (!context) return;
-    const speedRatio = Math.min(1, Math.abs(speed) / 250);
-    // Revs climb inside each gear and drop on the shift, like a real gearbox.
-    const gears = [0, 45, 85, 130, 180, 275];
-    const kmh = Math.min(274, Math.abs(speed));
-    const gear = gears.findIndex((limit, i) => kmh >= limit && kmh < gears[i + 1]);
-    const revs = (kmh - gears[gear]) / (gears[gear + 1] - gears[gear]);
-    const engineFrequency = 48 + gear * 9 + revs * (gear === 0 ? 95 : 80) + (throttle ? 10 : 0);
-    enginePrimary.frequency.setTargetAtTime(engineFrequency, context.currentTime, 0.07);
-    engineHarmonic.frequency.setTargetAtTime(engineFrequency * 2.02, context.currentTime, 0.07);
-    boostOscillator.frequency.setTargetAtTime(90 + speedRatio * 90, context.currentTime, 0.08);
-    setParam(engineGain.gain, active ? 0.022 + speedRatio * 0.027 + (throttle ? 0.012 : 0) : 0, 0.12);
-    setParam(windGain.gain, active ? speedRatio * 0.075 : 0, 0.18);
-    const slide = Math.min(1, Math.max(0, (Math.abs(lateralVelocity) - 3) / 7));
-    setParam(tireGain.gain, active ? slide * 0.065 : 0, 0.07);
-    setParam(boostGain.gain, active && boosting ? 0.025 : 0, 0.06);
+  // freeRev: the car stands on the grid and the throttle only revs the engine.
+  function update({ dt = 0, speed = 0, throttle = false, boosting = false, lateralVelocity = 0, active = false, freeRev = false }) {
+    if (!context || !engine) return;
+    const { rpm, load, shifted } = gearbox.update({ speed, throttle, freeRev, dt });
+    engine.update({ rpm, load, active });
+    const revs = rpm / profile.redline;
+    if (active && shifted) {
+      playNoise({ frequency: 260, duration: 0.07, peak: 0.12 });
+      if (shifted > 0 && profile.crackle) playCrackle(2);
+    }
+    if (active && wasThrottle && !throttle && revs > 0.55 && profile.crackle) playCrackle(5);
+    wasThrottle = throttle;
+
+    const pace = Math.min(1, Math.abs(speed) / 260);
+    setParam(wind.gain, active ? pace * pace * 0.3 : 0, 0.18);
+    setParam(wind.filters[0].frequency, 350 + pace * 900, 0.2);
+
+    const slide = Math.min(1, Math.max(0, (Math.abs(lateralVelocity) - 2.5) / 7));
+    setParam(squeal.gain, active ? slide * 0.42 : 0, 0.06);
+    // A slightly wandering pitch keeps the squeal from sounding like a whistle.
+    const waver = 1 + slide * 0.12 + (Math.random() - 0.5) * 0.05;
+    [880, 1320, 2150].forEach((frequency, i) => setParam(squeal.filters[i].frequency, frequency * waver, 0.04));
+
+    const nitroOn = active && boosting;
+    setParam(nitro.gain, nitroOn ? 0.2 : 0, nitroOn ? 0.05 : 0.14);
+    setParam(nitro.filters[0].frequency, nitroOn ? 1150 : 500, nitroOn ? 0.5 : 0.1);
+    if (nitroOn && !wasBoosting) playNoise({ frequency: 3200, duration: 0.35, peak: 0.3 });
+    if (!nitroOn && wasBoosting) playNoise({ frequency: 1500, duration: 0.22, peak: 0.16 });
+    wasBoosting = nitroOn;
   }
 
   return {
     unlock,
     setVolume,
+    setEngine,
     getVolume: () => volume,
     update,
     playImpact: (strength = 0.5) => {
-      playTone(70 + Math.random() * 25, 0.22, 'square', 0.05 + strength * 0.12);
-      playTone(190 + Math.random() * 90, 0.09, 'sawtooth', 0.03 + strength * 0.06);
+      playTone(110, 0.24, 'sine', 0.5 + strength * 0.8, 0, 42);
+      playNoise({ frequency: 700, type: 'lowpass', duration: 0.16 + strength * 0.14, peak: 0.5 + strength * 1.1 });
+      if (strength > 0.45) for (const ring of [1730, 2590]) playNoise({ frequency: ring, q: 22, duration: 0.3, peak: strength, delay: 0.015 });
     },
     playUI: () => playTone(560, 0.055, 'sine', 0.045),
     playCountdown: (number = 1) => playTone(390 + number * 65, 0.13, 'triangle', 0.11),

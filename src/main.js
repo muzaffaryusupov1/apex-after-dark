@@ -17,6 +17,7 @@ import { createMinimap } from './ui/Minimap.js';
 import { createGarageScene } from './garage/GarageScene.js';
 import { createEconomyManager } from './progression/EconomyManager.js';
 import { createAudioManager } from './audio/AudioManager.js';
+import { ENGINE_PROFILES } from './audio/EngineProfiles.js';
 import { createGraphicsManager } from './graphics/GraphicsManager.js';
 import { createMobileDisplay } from './mobile/MobileDisplay.js';
 
@@ -34,6 +35,7 @@ let previewVehicleIndex = 0;
 const tunedConfig = (vehicle) => applyTuning({ ...VEHICLE_CONFIG, ...vehicle.handling }, economy.getTuning(vehicle.id).levels);
 const paintedVehicle = (vehicle) => ({ ...vehicle, paintColor: economy.getTuning(vehicle.id).paint ?? vehicle.paintColor });
 let vehicleConfig = tunedConfig(selectedVehicle);
+audio.setEngine(ENGINE_PROFILES[selectedVehicle.id]);
 const playerCar = createPlayerCar(THREE, scene, paintedVehicle(selectedVehicle));
 
 const { car } = playerCar;
@@ -165,6 +167,7 @@ function selectGarageVehicle() {
 function refreshPlayerVehicle() {
   wheels = updatePlayerCar(THREE, car, paintedVehicle(selectedVehicle));
   vehicleConfig = tunedConfig(selectedVehicle);
+  audio.setEngine(ENGINE_PROFILES[selectedVehicle.id]);
 }
 
 // --- Tuning -----------------------------------------------------------------
@@ -484,12 +487,14 @@ function animate(now) {
   last = now;
 
   if (gameState === 'garage') {
+    audio.update({ dt });
     garage.update(dt);
     renderer.render(garage.scene, garage.camera);
     return;
   }
 
   if (gameState === 'menu' || (gameState === 'settings' && settingsReturnState === 'menu')) {
+    audio.update({ dt });
     renderMenuScene(now);
     return;
   }
@@ -525,8 +530,10 @@ function animate(now) {
     minimap.draw(player, race.rivals);
   }
   audio.update({
-    dt, speed: player.speed, throttle: controls.throttle, boosting: playing && player.boosting,
-    lateralVelocity: player.lateralVelocity, active: playing
+    dt, speed: player.speed, boosting: playing && player.boosting, lateralVelocity: player.lateralVelocity,
+    // On the grid the throttle already revs the engine, which helps to time the start.
+    throttle: playing ? controls.throttle : input.getThrottle(),
+    freeRev: gameState === 'countdown', active: playing || gameState === 'countdown'
   });
   if (playing && race.finished) finishRace();
   renderer.render(scene, camera);
