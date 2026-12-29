@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VEHICLE_CONFIG } from './vehicle/VehicleConfig.js';
+import { updateVehiclePhysics } from './vehicle/VehicleController.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131d);scene.fog=new THREE.FogExp2(0x08131d,.012);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);camera.position.set(0,5.3,11);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
@@ -199,35 +200,22 @@ function animate(now){
   if(running && gameState==='playing'){
     elapsed+=dt;
 
-    // Pedals: S brakes while moving forward, then selects reverse after stopping.
-    if(throttle){
-      if(speed<0) speed=Math.min(0,speed+VEHICLE_CONFIG.braking*dt);
-      else speed+= (boosting?VEHICLE_CONFIG.boostAcceleration:VEHICLE_CONFIG.acceleration)*dt;
-    } else if(brake){
-      if(speed>0) speed=Math.max(0,speed-VEHICLE_CONFIG.braking*dt);
-      else speed-=VEHICLE_CONFIG.reverseAcceleration*dt;
-    } else {
-      const drag=VEHICLE_CONFIG.coastDrag+Math.abs(speed)*VEHICLE_CONFIG.rollingDrag;
-      if(speed>0) speed=Math.max(0,speed-drag*dt);
-      else speed=Math.min(0,speed+drag*dt);
-    }
-    speed=clamp(speed,-VEHICLE_CONFIG.maxReverseSpeed,boosting?270:VEHICLE_CONFIG.maxForwardSpeed);
-    if(boosting)boost=Math.max(0,boost-27*dt); else boost=Math.min(100,boost+10*dt);
-
-    const steerInput=((keys.a||keys.arrowleft)?-1:0)+((keys.d||keys.arrowright)?1:0) || steerTouch;
-    const direction=speed<0?-1:1;
-    const speedFactor=clamp(Math.abs(speed)/75,.16,1);
-    const targetSteer=steerInput*VEHICLE_CONFIG.steeringAngle*speedFactor;
-    steerAngle=THREE.MathUtils.damp(steerAngle,targetSteer,handbrake?6.5:VEHICLE_CONFIG.steeringResponse,dt);
-
-    // Lateral grip controls how quickly the car settles after steering or drifting.
-    const grip=handbrake?VEHICLE_CONFIG.handbrakeGrip:VEHICLE_CONFIG.grip;
-    const lateralForce=Math.sin(steerAngle)*speed*.064*direction;
-    lateralVelocity+=lateralForce*dt*5.0;
-    lateralVelocity*=Math.exp(-grip*dt);
-    if(handbrake && Math.abs(steerInput)>0) lateralVelocity+=steerInput*Math.abs(speed)*.022*dt*direction;
-    offset+=lateralVelocity*dt;
-    offset=clamp(offset,-4.45,4.45);
+    const vehicleState=updateVehiclePhysics({
+      dt,
+      throttle,
+      brake,
+      boosting,
+      handbrake,
+      steerInput,
+      speed,
+      boost,
+      steerAngle,
+      lateralVelocity,
+      offset,
+      config:VEHICLE_CONFIG,
+      THREE
+    });
+    ({speed,boost,steerAngle,lateralVelocity,offset}=vehicleState);
 
     const bend=curveAt(distance*1000);
     const roadCenter=bend*.18;
