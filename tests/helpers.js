@@ -1,10 +1,10 @@
 import { createTrack, wrapAngle } from '../src/world/Track.js';
-import { TASHKENT_TRACK } from '../src/world/tracks/tashkent.js';
+import { URGENCH_TRACK } from '../src/world/tracks/urgench.js';
 import { VEHICLE_CATALOG } from '../src/vehicle/VehicleCatalog.js';
 import { VEHICLE_CONFIG } from '../src/vehicle/VehicleConfig.js';
 import { buildSpeedProfile } from '../src/race/RivalAI.js';
 
-export const track = createTrack(TASHKENT_TRACK);
+export const track = createTrack(URGENCH_TRACK);
 export const configFor = (vehicle = VEHICLE_CATALOG[0]) => ({ ...VEHICLE_CONFIG, ...vehicle.handling });
 export const fullTuning = { engine: 3, tires: 3, brakes: 3, nitro: 3 };
 export const idle = { throttle: false, brake: false, handbrake: false, boosting: false, steerInput: 0 };

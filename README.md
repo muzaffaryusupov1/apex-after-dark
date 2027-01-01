@@ -1,6 +1,6 @@
 # APEX: AFTER DARK
 
-A browser-based 3D street-racing game set in Tashkent, with an Uzbek interface. Built with Three.js, vanilla JavaScript ES modules, and Vite.
+A browser-based 3D street-racing game set in Urgench, with an Uzbek interface. Built with Three.js, vanilla JavaScript ES modules, and Vite.
 
 ## Requirements
 
@@ -29,7 +29,9 @@ Vite outputs the production site to `dist/`. For Vercel, use the Vite preset, `n
 Simulation has no rendering code, so it runs in Node tests:
 
 - `src/world/Track.js` — track geometry: spline, curvature, road <-> world coordinates
-- `src/world/tracks/tashkent.js` — track data. A new city is a new file like this one
+- `src/world/tracks/urgench.js` — the lap, landmarks and signs; `urgench-map.json` holds its streets and buildings
+- `tools/textures/build.mjs` — packs the CC0 photo textures and sky from Poly Haven
+- `tools/map/build.mjs` — makes that map from OpenStreetMap (© OpenStreetMap contributors, ODbL)
 - `src/vehicle/VehicleController.js` — vehicle dynamics: grip, drift, handbrake, nitro
 - `src/vehicle/VehicleConfig.js`, `VehicleCatalog.js` — handling values, cars and prices
 - `src/vehicle/Tuning.js` — upgrades, paint and prices

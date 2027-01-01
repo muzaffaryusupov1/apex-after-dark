@@ -5,15 +5,21 @@ import '@fontsource/barlow-condensed/latin-800-italic.css';
 import './styles/style.css';
 import { VEHICLE_CATALOG } from './vehicle/VehicleCatalog.js';
 import { loadVehicleModels } from './vehicle/ModelLibrary.js';
+import { loadSurfaces } from './world/SurfaceLibrary.js';
 
 const loading = document.getElementById('loading');
 const bar = document.getElementById('loadingBar');
 
 async function boot() {
-  await loadVehicleModels(
-    VEHICLE_CATALOG.map((vehicle) => vehicle.model).filter(Boolean),
-    (progress) => { bar.style.width = progress * 100 + '%'; }
-  );
+  const progress = [0, 0];
+  const report = (part) => (value) => {
+    progress[part] = value;
+    bar.style.width = (progress[0] + progress[1]) * 50 + '%';
+  };
+  await Promise.all([
+    loadVehicleModels(VEHICLE_CATALOG.map((vehicle) => vehicle.model).filter(Boolean), report(0)),
+    loadSurfaces(report(1))
+  ]);
   await import('./main.js');
   loading.remove();
 }

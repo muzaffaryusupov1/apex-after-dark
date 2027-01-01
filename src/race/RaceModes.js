@@ -33,12 +33,12 @@ export const getRaceMode = (id) => RACE_MODES.find((mode) => mode.id === id) || 
 
 // Time trial: seconds for gold, silver and bronze in an untuned car.
 export const TIME_MEDALS = {
-  damaska: [74, 78, 85],
-  neksa: [67, 71, 78],
-  laseta: [62.5, 66, 73],
-  boron: [54.5, 58, 65]
+  damaska: [68, 72, 79],
+  neksa: [58.5, 63, 70],
+  laseta: [55, 59, 66],
+  boron: [45, 49, 56]
 };
-export const DRIFT_MEDALS = [4500, 2500, 1000];
+export const DRIFT_MEDALS = [4000, 2200, 900];
 export const MEDAL_NAMES = ['OLTIN', 'KUMUSH', 'BRONZA', 'MEDALSIZ'];
 
 // Index into mode.rewards (and MEDAL_NAMES for solo modes).

@@ -4,7 +4,7 @@ import { animateWheels, createPlayerCar, setBrakeLights, updatePlayerCar } from 
 import { VEHICLE_CATALOG, getVehicleById } from './vehicle/VehicleCatalog.js';
 import { MAX_UPGRADE_LEVEL, PAINT_COLORS, PAINT_PRICE, UPGRADES, applyTuning, upgradePrice } from './vehicle/Tuning.js';
 import { createTrack } from './world/Track.js';
-import { TASHKENT_TRACK } from './world/tracks/tashkent.js';
+import { URGENCH_TRACK } from './world/tracks/urgench.js';
 import { createWorld } from './world/WorldBuilder.js';
 import { createInputManager } from './input/InputManager.js';
 import { createCameraController } from './camera/CameraController.js';
@@ -25,10 +25,10 @@ import { ENGINE_PROFILES } from './audio/EngineProfiles.js';
 import { createGraphicsManager } from './graphics/GraphicsManager.js';
 import { createMobileDisplay } from './mobile/MobileDisplay.js';
 
-const track = createTrack(TASHKENT_TRACK);
+const track = createTrack(URGENCH_TRACK);
 const world = createWorld(THREE, track);
 const { scene, camera, renderer } = world;
-const graphics = createGraphicsManager({ renderer, shadowLight: world.shadowLight });
+const graphics = createGraphicsManager({ THREE, renderer, shadowLight: world.shadowLight, setDetail: world.setDetail });
 const economy = createEconomyManager(VEHICLE_CATALOG);
 const audio = createAudioManager();
 const ui = createUIManager();
@@ -117,10 +117,10 @@ function renderMenuScene(now) {
   car.position.set(menuSpot.x, 0, menuSpot.z);
   car.rotation.set(0, menuSpot.heading, 0);
   rivalFleet.update(0);
-  world.follow(menuSpot.x, menuSpot.z);
+  world.follow(menuSpot.x, menuSpot.z, menuSpot.heading);
   menuCamera.position.set(menuSpot.x + Math.sin(angle) * 8.2, 1.55, menuSpot.z + Math.cos(angle) * 8.2);
   menuCamera.lookAt(menuSpot.x, 1.05, menuSpot.z);
-  renderer.render(scene, menuCamera);
+  graphics.render(scene, menuCamera);
 }
 
 function returnToMenu() {
@@ -625,7 +625,7 @@ function animate(now) {
     rivalFleet.update(motion);
     ghostCar.update(playing ? ghost?.at(race.elapsed) : null);
     particles.update(motion, renderer.domElement.height);
-    world.follow(player.x, player.z);
+    world.follow(player.x, player.z, player.heading);
     cameraController.update({ dt, mode: cameraMode, state: player, hood: selectedVehicle.hoodCamera });
   }
 
@@ -641,7 +641,7 @@ function animate(now) {
     freeRev: gameState === 'countdown', active: playing || gameState === 'countdown'
   });
   if (playing && race.finished) finishRace();
-  renderer.render(scene, camera);
+  graphics.render(scene, camera);
 }
 
 mobileDisplay = createMobileDisplay({
@@ -655,7 +655,7 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   resizeMenuCamera();
   garage.resize(innerWidth, innerHeight);
-  renderer.setSize(innerWidth, innerHeight);
+  graphics.resize();
 });
 
 returnToMenu();

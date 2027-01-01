@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { wrapAngle } from '../src/world/Track.js';
 import { track, configFor, idle, createDriver } from './helpers.js';
 import { VEHICLE_CATALOG } from '../src/vehicle/VehicleCatalog.js';
 import { createVehicleState, updateVehiclePhysics } from '../src/vehicle/VehicleController.js';
@@ -13,7 +14,7 @@ const drive = (state, controls, seconds, config = configFor()) => {
 };
 
 test('track is a clean loop with drivable corners', () => {
-  assert.ok(track.length > 2300 && track.length < 3500, `length ${track.length}`);
+  assert.ok(track.length > 2000 && track.length < 3500, `length ${track.length}`);
   const radius = 1 / Math.max(...track.samples.map((s) => Math.abs(s.curvature)));
   assert.ok(radius > 25, `tightest radius ${radius}`);
   // Separate parts of the lap must not touch each other.
@@ -101,15 +102,19 @@ test('a race with nobody at the wheel: the pack drives round the parked player',
 test('ramming a rival separates the cars and slows the player', () => {
   const race = createRaceSimulation(track);
   let hit = false;
-  for (let i = 0; i < 60 * 6; i++) {
-    race.update(1 / 60, { ...idle, throttle: true, boosting: true }, configFor());
+  for (let i = 0; i < 60 * 8; i++) {
+    // Chases the nearest rival ahead, flat out.
+    const { player } = race;
+    const target = race.rivals.filter((rival) => rival.progress > race.progress).sort((a, b) => a.progress - b.progress)[0] ?? race.rivals[0];
+    const turn = wrapAngle(Math.atan2(player.x - target.x, player.z - target.z) - player.heading);
+    race.update(1 / 60, { ...idle, throttle: true, boosting: true, steerInput: Math.abs(turn) < 0.02 ? 0 : -Math.sign(turn) }, configFor());
     hit ||= race.events.some((event) => event.type === 'car');
     for (const rival of race.rivals) {
       const contact = findCarContact(race.player, rival);
       assert.ok(!contact || contact.depth < 0.5, `overlap ${contact?.depth}`);
     }
   }
-  assert.ok(hit, 'player on the same lane reaches a slower rival');
+  assert.ok(hit, 'a chasing player reaches a slower rival');
 });
 
 test('every car can finish, results do not depend on frame rate, bought cars beat the starter', () => {

@@ -1,19 +1,25 @@
-import {
-  createAsphaltTexture, createChevronTexture, createFacade, createGlowTexture, createSignTexture, createSkyTexture
-} from './Textures.js';
-import { placeLandmarks } from './Landmarks.js';
+import { createSignTexture, createSkyTexture } from './Textures.js';
+import { createSurface } from './SurfaceLibrary.js';
+import { buildCanal, buildGround, buildSideStreets } from './Terrain.js';
+import { buildCity } from './City.js';
+import { buildStreet } from './Street.js';
+import { createCityMap } from './CityMap.js';
+import { placeLandmarks } from './UrgenchLandmarks.js';
+import mapData from './tracks/urgench-map.json';
 
-// A strip that follows the road between two (lateral, height) edges.
+// A strip that follows the road between two (lateral, height) edges; lateral may be a function of
+// the lap position.
 function createRibbon(THREE, track, left, right, textureLength = 8, range = null) {
   const positions = [];
   const uvs = [];
   const indices = [];
-  const width = Math.hypot(right[0] - left[0], right[1] - left[1]);
+  const lateral = (edge, s) => (typeof edge[0] === 'function' ? edge[0](s) : edge[0]);
+  const width = Math.hypot(lateral(right, 0) - lateral(left, 0), right[1] - left[1]);
   const steps = range ? Math.max(1, Math.round(range[1] / track.spacing)) : track.samples.length;
   for (let i = 0; i <= steps; i++) {
     const s = range ? range[0] + (i / steps) * range[1] : (i / steps) * track.length;
     for (const [edge, u] of [[left, 0], [right, width / textureLength]]) {
-      const point = track.pointAt(s, edge[0]);
+      const point = track.pointAt(s, lateral(edge, s));
       positions.push(point.x, edge[1], point.z);
       uvs.push(u, s / textureLength);
     }
@@ -27,8 +33,7 @@ function createRibbon(THREE, track, left, right, textureLength = 8, range = null
   return geometry;
 }
 
-function buildRoad(THREE, scene, track) {
-  const asphalt = createAsphaltTexture(THREE);
+function buildRoad(THREE, scene, track, map) {
   const add = (geometry, material, receiveShadow = true) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = receiveShadow;
@@ -36,18 +41,28 @@ function buildRoad(THREE, scene, track) {
     return mesh;
   };
   const { halfWidth, wallOffset } = track;
-  const roadMaterial = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0.1, envMapIntensity: 0.5 });
-  const kerbMaterial = new THREE.MeshStandardMaterial({ map: asphalt, color: 0xd6c9b4, roughness: 0.95, side: THREE.DoubleSide });
-  const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xe9e6d8, emissive: 0x55534a, roughness: 0.7 });
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.85, side: THREE.DoubleSide });
-  const stripeMaterial = new THREE.MeshStandardMaterial({ color: 0x1c97b8, emissive: 0x0d5b74, side: THREE.DoubleSide });
+  const roadMaterial = createSurface(THREE, 'asphalt', { color: 0xf2ebe2, roughness: 0.92, variation: 0.5, wear: { halfWidth, textureLength: 5 } });
+  const kerbMaterial = createSurface(THREE, 'pavers', { color: 0xd2c6b4, variation: 0.5, side: THREE.DoubleSide });
+  const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xd8d3c4, roughness: 0.75 });
+  const wallMaterial = createSurface(THREE, 'concrete', { color: 0xf4ece0, variation: 0.6, side: THREE.DoubleSide });
+  const stripeMaterial = new THREE.MeshStandardMaterial({ color: 0x2f8499, roughness: 0.7, side: THREE.DoubleSide });
 
-  add(createRibbon(THREE, track, [-halfWidth, 0], [halfWidth, 0]), roadMaterial);
+  add(createRibbon(THREE, track, [-halfWidth, 0], [halfWidth, 0], 5), roadMaterial);
   for (const side of [-1, 1]) {
     const strip = (a, b) => (side < 0 ? [[-b[0], b[1]], [-a[0], a[1]]] : [a, b]);
-    add(createRibbon(THREE, track, ...strip([halfWidth, 0.05], [wallOffset + 6, 0.05])), kerbMaterial);
+    // The pavement narrows where the canal runs beside the road.
+    const pavement = (s) => {
+      let edge = wallOffset + 6.5;
+      while (edge > wallOffset + 0.5) {
+        const point = track.pointAt(s, side * edge);
+        if (map.canalDistance(point.x, point.z) > 0) break;
+        edge -= 0.5;
+      }
+      return side * edge;
+    };
+    add(createRibbon(THREE, track, ...(side < 0 ? [[pavement, 0.05], [-halfWidth, 0.05]] : [[halfWidth, 0.05], [pavement, 0.05]]), 2.2), kerbMaterial);
     add(createRibbon(THREE, track, ...strip([halfWidth - 0.45, 0.015], [halfWidth - 0.27, 0.015])), lineMaterial);
-    add(createRibbon(THREE, track, [side * wallOffset, 0], [side * wallOffset, 0.95]), wallMaterial);
+    add(createRibbon(THREE, track, [side * wallOffset, 0], [side * wallOffset, 0.95], 2.4), wallMaterial).castShadow = true;
     add(createRibbon(THREE, track, [side * wallOffset, 0.95], [side * (wallOffset + 0.35), 0.95]), wallMaterial);
     add(createRibbon(THREE, track, [side * (wallOffset - 0.02), 0.55], [side * (wallOffset - 0.02), 0.72]), stripeMaterial);
   }
@@ -65,136 +80,8 @@ function buildRoad(THREE, scene, track) {
     });
   }
   dashes.frustumCulled = false;
+  dashes.receiveShadow = true;
   scene.add(dashes);
-}
-
-function createInstances(THREE, scene, geometry, material, transforms, { castShadow = false } = {}) {
-  const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
-  const dummy = new THREE.Object3D();
-  transforms.forEach(({ x, y = 0, z, rotation = 0, scale = 1, tint }, i) => {
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(0, rotation, 0);
-    dummy.scale.setScalar(scale);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-    if (tint) mesh.setColorAt(i, tint);
-  });
-  mesh.castShadow = castShadow;
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  return mesh;
-}
-
-function buildCity(THREE, scene, track, occupied) {
-  const roof = new THREE.MeshStandardMaterial({ color: 0x4d4a48, roughness: 1 });
-  // length runs along the road, depth away from it.
-  const types = [
-    { length: 30, depth: 14, height: 27, row: 24, facade: { columns: 11, floors: 9, wall: '#c9b89a', trim: '#a8977a', ornament: true } },
-    { length: 38, depth: 13, height: 15, row: 24, facade: { columns: 14, floors: 5, wall: '#b9a88f', trim: '#8f8069', ornament: false } },
-    { length: 22, depth: 18, height: 46, row: 28, facade: { columns: 7, floors: 15, wall: '#9fb0ba', trim: '#7b8d99', ornament: true, litRatio: 0.6 } }
-  ];
-  const placed = types.map(() => []);
-  const shops = [];
-  const isFree = (x, z, radius) =>
-    track.clearance(x, z) > track.wallOffset + radius &&
-    occupied.every((item) => Math.hypot(item.x - x, item.z - z) > item.radius + radius);
-
-  for (const side of [-1, 1]) {
-    let s = side > 0 ? 10 : 24;
-    let index = side > 0 ? 0 : 1;
-    while (s < track.length - 20) {
-      const kind = index % 7 === 3 ? 2 : index % 2;
-      const type = types[kind];
-      const center = s + type.length / 2;
-      const spot = track.pointAt(center, side * (track.wallOffset + type.row));
-      if (isFree(spot.x, spot.z, type.length / 2 + 1)) {
-        placed[kind].push({
-          x: spot.x, y: type.height / 2, z: spot.z, rotation: spot.heading,
-          tint: new THREE.Color().setHSL(0.09 + Math.random() * 0.04, 0.25, 0.68 + Math.random() * 0.2)
-        });
-        occupied.push({ x: spot.x, z: spot.z, radius: type.length / 2 });
-      }
-      const shop = track.pointAt(center, side * (track.wallOffset + 9));
-      if (index % 2 === 0 && track.clearance(shop.x, shop.z) > track.wallOffset + 7.5 &&
-          occupied.every((item) => item.radius < 25 || Math.hypot(item.x - shop.x, item.z - shop.z) > item.radius + 6)) {
-        shops.push({ ...shop, side });
-      }
-      s += type.length + 10;
-      index++;
-    }
-  }
-
-  types.forEach((type, kind) => {
-    const { map, glow } = createFacade(THREE, type.facade);
-    const wall = new THREE.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.9 });
-    createInstances(THREE, scene, new THREE.BoxGeometry(type.depth, type.height, type.length), [wall, wall, roof, roof, wall, wall], placed[kind]);
-  });
-
-  createInstances(THREE, scene, new THREE.BoxGeometry(6, 4.4, 13),
-    new THREE.MeshStandardMaterial({ color: 0xc7b48e, roughness: 0.9 }), shops.map((shop) => ({ x: shop.x, y: 2.2, z: shop.z, rotation: shop.heading })));
-  const facing = (shop, inset, y) => ({
-    x: shop.x - Math.cos(shop.heading) * shop.side * inset, y,
-    z: shop.z + Math.sin(shop.heading) * shop.side * inset,
-    rotation: shop.heading - (shop.side * Math.PI) / 2
-  });
-  createInstances(THREE, scene, new THREE.PlaneGeometry(11, 2),
-    new THREE.MeshBasicMaterial({ color: 0xffd59a }), shops.map((shop) => facing(shop, 3.03, 1.4)));
-  const palette = ['#0d5c75', '#8d2430', '#1d6b43', '#6b3f12'];
-  track.signs.forEach((text, i) => {
-    const mine = shops.filter((_, index) => index % track.signs.length === i);
-    if (mine.length) {
-      createInstances(THREE, scene, new THREE.PlaneGeometry(10.5, 1.95),
-        new THREE.MeshBasicMaterial({ map: createSignTexture(THREE, text, palette[i % palette.length]) }), mine.map((shop) => facing(shop, 3.05, 3.5)));
-    }
-  });
-}
-
-function buildStreetFurniture(THREE, scene, track) {
-  const trunks = [];
-  const lamps = [];
-  const pools = [];
-  for (const side of [-1, 1]) {
-    for (let s = side > 0 ? 6 : 12; s < track.length; s += 13) {
-      const point = track.pointAt(s, side * (track.wallOffset + 3.2));
-      if (track.clearance(point.x, point.z) > track.wallOffset + 2.4) {
-        trunks.push({ ...point, scale: 0.8 + Math.random() * 0.5, rotation: Math.random() * 6 });
-      }
-    }
-    for (let s = side > 0 ? 0 : 17; s < track.length - 10; s += 34) {
-      const point = track.pointAt(s, side * (track.wallOffset + 0.9));
-      lamps.push({ ...point, rotation: point.heading + (side > 0 ? 0 : Math.PI) });
-      const pool = track.pointAt(s, side * (track.halfWidth - 2.5));
-      pools.push({ ...pool, y: 0.025 });
-    }
-  }
-  createInstances(THREE, scene, new THREE.CylinderGeometry(0.16, 0.26, 3.4, 6).translate(0, 1.7, 0),
-    new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 1 }), trunks);
-  const leaves = new THREE.MeshStandardMaterial({ color: 0x41643a, roughness: 1, flatShading: true });
-  createInstances(THREE, scene, new THREE.IcosahedronGeometry(2.1, 1).scale(1, 1.25, 1).translate(0, 5.2, 0), leaves, trunks);
-
-  const poleMaterial = new THREE.MeshStandardMaterial({ color: 0x4a545c, metalness: 0.6, roughness: 0.5 });
-  createInstances(THREE, scene, new THREE.CylinderGeometry(0.07, 0.12, 8, 6).translate(0, 4, 0), poleMaterial, lamps);
-  createInstances(THREE, scene, new THREE.BoxGeometry(3, 0.09, 0.09).translate(-1.5, 8, 0), poleMaterial, lamps);
-  createInstances(THREE, scene, new THREE.BoxGeometry(0.9, 0.12, 0.32).translate(-2.8, 7.9, 0),
-    new THREE.MeshBasicMaterial({ color: 0xffe0ad }), lamps);
-  createInstances(THREE, scene, new THREE.PlaneGeometry(17, 21).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      map: createGlowTexture(THREE), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-    }), pools);
-
-  // Arrow boards on the outside of real corners tell the driver when to brake.
-  for (const direction of [-1, 1]) {
-    const boards = [];
-    for (let s = 0; s < track.length; s += 11) {
-      const { curvature } = track.sampleAt(s);
-      if (Math.abs(curvature) < 1 / 110 || (curvature > 0 ? -1 : 1) !== direction) continue;
-      boards.push({ ...track.pointAt(s, -direction * (track.wallOffset + 0.25)), y: 1.75, rotation: track.sampleAt(s).heading + direction * 0.5 });
-    }
-    if (!boards.length) continue;
-    createInstances(THREE, scene, new THREE.PlaneGeometry(1.5, 1.5),
-      new THREE.MeshBasicMaterial({ map: createChevronTexture(THREE, direction), side: THREE.DoubleSide }), boards);
-  }
 }
 
 function buildStartGate(THREE, scene, track) {
@@ -234,51 +121,71 @@ function buildStartGate(THREE, scene, track) {
   scene.add(gate);
 }
 
+const HAZE = '#cda28c';
+// The low sun stands in the west-south-west, where it is painted on the sky.
+const SUN_AZIMUTH = (150 / 180) * Math.PI;
+const SUN_ELEVATION = 0.235;
+
 export function createWorld(THREE, track) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x59485c, 90, 900);
+  scene.fog = new THREE.FogExp2(HAZE, 0.00175);
 
-  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1200);
+  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.15, 1600);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1;
   document.body.appendChild(renderer.domElement);
 
-  const sky = createSkyTexture(THREE);
+  const sky = createSkyTexture(THREE, HAZE);
   scene.background = sky;
+  scene.backgroundIntensity = 1.15;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromEquirectangular(sky).texture;
   pmrem.dispose();
   scene.environment = environment;
 
-  scene.add(new THREE.HemisphereLight(0x9fb2e0, 0x5a4a44, 1.1));
-  const sun = new THREE.DirectionalLight(0xffb27a, 2.1);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 120 });
+  scene.add(new THREE.HemisphereLight(0xa9c0ea, 0x8a6a50, 0.55));
+  const sun = new THREE.DirectionalLight(0xffb06a, 4.7);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.06;
   scene.add(sun, sun.target);
 
-  const xs = track.samples.map((sample) => sample.x);
-  const zs = track.samples.map((sample) => sample.z);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0x6b6152, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set((Math.min(...xs) + Math.max(...xs)) / 2, -0.06, (Math.min(...zs) + Math.max(...zs)) / 2);
-  scene.add(ground);
-
-  buildRoad(THREE, scene, track);
-  buildCity(THREE, scene, track, placeLandmarks(THREE, scene, track));
-  buildStreetFurniture(THREE, scene, track);
+  const map = createCityMap(mapData, track);
+  // Trial stretch of the golden-hour style: the start and the shopping centre corner.
+  const detail = { x: 255, z: 130, radius: 300 };
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const qualitySwitches = [];
+  buildGround(THREE, scene, track);
+  buildSideStreets(THREE, scene, map);
+  buildCanal(THREE, scene, track, map);
+  buildRoad(THREE, scene, track, map);
+  buildCity(THREE, scene, track, map, { cell: phone ? 64 : 128, detail });
+  placeLandmarks(THREE, scene, track);
+  buildStreet(THREE, scene, track, map, { detail, qualitySwitches });
   buildStartGate(THREE, scene, track);
 
-  // The shadow area is small and sharp, so it travels with the player.
-  function follow(x, z) {
-    sun.target.position.set(x, 0, z);
-    sun.position.set(x - 26, 34, z + 22);
+  // The shadow area travels with the player, reaching further ahead than behind. It moves in
+  // whole shadow pixels, so edges do not crawl.
+  const toSun = new THREE.Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION), Math.sin(SUN_ELEVATION), Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION));
+  const right = new THREE.Vector3(0, 1, 0).cross(toSun).normalize();
+  const up = toSun.clone().cross(right);
+  const target = new THREE.Vector3();
+  function follow(x, z, heading = 0) {
+    const { left, right: edge } = sun.shadow.camera;
+    const reach = (edge - left) / 2;
+    target.set(x - Math.sin(heading) * reach * 0.6, 0, z - Math.cos(heading) * reach * 0.6);
+    const pixel = (reach * 2) / sun.shadow.mapSize.x;
+    for (const axis of [right, up]) {
+      const offset = target.dot(axis);
+      target.addScaledVector(axis, Math.round(offset / pixel) * pixel - offset);
+    }
+    sun.target.position.copy(target);
+    sun.position.copy(target).addScaledVector(toSun, 260);
   }
 
-  return { scene, camera, renderer, environment, shadowLight: sun, follow };
+  const setDetail = (detailed) => qualitySwitches.forEach((change) => change(detailed));
+
+  return { scene, camera, renderer, environment, shadowLight: sun, follow, setDetail };
 }
