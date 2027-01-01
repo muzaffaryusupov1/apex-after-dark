@@ -48,7 +48,7 @@ const PAINT = {
   sedan: ['#f4f4f2', '#f4f4f2', '#d5dadd', '#30343a'], bus: ['#f6f6f4']
 };
 
-function buildParkedCars(THREE, scene, track, map, { detail, qualitySwitches }) {
+function buildParkedCars(THREE, scene, track, map) {
   const parked = { van: [], hatch: [], sedan: [], bus: [] };
   const pattern = ['van', 'sedan', 'van', 'hatch', 'sedan', 'hatch', 'van', 'bus', 'sedan', 'hatch', 'van'];
   for (const side of [-1, 1]) {
@@ -71,33 +71,56 @@ function buildParkedCars(THREE, scene, track, map, { detail, qualitySwitches }) 
   const shapes = createParkedVehicles(THREE);
   const simple = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2 });
   const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const isNear = ({ x, z }) => Math.hypot(x - detail.x, z - detail.z) < detail.radius * 0.6;
+  const rows = [];
   for (const type of Object.keys(parked)) {
-    const near = MODELS[type] ? parked[type].filter(isNear) : [];
-    const far = parked[type].filter((spot) => !near.includes(spot));
-    if (far.length) createInstances(THREE, scene, shapes[type], simple, far, { castShadow: true, receiveShadow: true, cluster: 110 });
-    if (!near.length) continue;
-    // Close to the detailed stretch the real models stand in; the simple shape casts their shadow
-    // and takes over at low quality.
-    const cheap = createInstances(THREE, scene, shapes[type], simple, near, { castShadow: true, receiveShadow: true });
-    // Small groups of neighbours, so the ones behind the camera are skipped.
-    const models = new THREE.Group();
-    for (let i = 0; i < near.length; i += 3) {
-      const cluster = createModelInstances(THREE, MODELS[type], near.slice(i, i + 3));
-      if (cluster) models.add(cluster);
-    }
-    if (!models.children.length) {
-      cheap.material = simple;
+    if (!MODELS[type]) {
+      if (parked[type].length) createInstances(THREE, scene, shapes[type], simple, parked[type], { castShadow: true, receiveShadow: true, cluster: 110 });
       continue;
     }
-    scene.add(models);
-    qualitySwitches.push((detailed) => {
-      models.visible = detailed;
-      cheap.material = detailed ? shadowOnly : simple;
-    });
+    for (const spots of splitIntoRows(parked[type])) {
+      const cheap = createInstances(THREE, scene, shapes[type], simple, spots, { castShadow: true, receiveShadow: true });
+      cheap.computeBoundingSphere();
+      cheap.frustumCulled = true;
+      const models = createModelInstances(THREE, MODELS[type], spots);
+      if (!models) continue;
+      models.visible = false;
+      scene.add(models);
+      rows.push({ x: spots[0].x, z: spots[0].z, cheap, models });
+    }
   }
+
+  // Around the player the real models stand in; the simple shape then only casts their shadow.
+  // Further away, and at low quality, the simple shape is enough.
+  let detailed = false;
+  const player = { x: 0, z: 0 };
+  const update = (x, z) => {
+    Object.assign(player, { x, z });
+    for (const row of rows) {
+      const real = detailed && Math.hypot(row.x - x, row.z - z) < MODEL_REACH;
+      if (real === row.models.visible) continue;
+      row.models.visible = real;
+      row.cheap.material = real ? shadowOnly : simple;
+    }
+  };
+  const setDetail = (value) => {
+    detailed = value;
+    update(player.x, player.z);
+  };
+  return { update, setDetail };
 }
 
+// Small groups of neighbours, so each can be switched and skipped on its own.
+function splitIntoRows(spots) {
+  const rows = [];
+  for (const spot of spots) {
+    const row = rows.at(-1);
+    if (row && row.length < 4 && Math.hypot(row[0].x - spot.x, row[0].z - spot.z) < 45) row.push(spot);
+    else rows.push([spot]);
+  }
+  return rows;
+}
+
+const MODEL_REACH = 95;
 const MODELS = { van: 'damas', sedan: 'lacetti', hatch: null, bus: null };
 
 // All copies of a loaded car as one instanced mesh per part.
@@ -304,7 +327,8 @@ function buildChevrons(THREE, scene, track) {
   }
 }
 
-// options: { detail: { x, z, radius }, qualitySwitches } — switches run when the quality changes.
-export function buildStreet(THREE, scene, track, map, options) {
-  for (const build of [buildRoadMarks, buildTrees, buildLamps, buildTrolleyWires, buildParkedCars, buildBillboards, buildChevrons]) build(THREE, scene, track, map, options);
+// Returns { update(x, z), setDetail(detailed) } for the parked cars around the player.
+export function buildStreet(THREE, scene, track, map) {
+  for (const build of [buildRoadMarks, buildTrees, buildLamps, buildTrolleyWires, buildBillboards, buildChevrons]) build(THREE, scene, track, map);
+  return buildParkedCars(THREE, scene, track, map);
 }

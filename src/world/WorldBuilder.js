@@ -153,17 +153,14 @@ export function createWorld(THREE, track) {
   scene.add(sun, sun.target);
 
   const map = createCityMap(mapData, track);
-  // Trial stretch of the golden-hour style: the start and the shopping centre corner.
-  const detail = { x: 255, z: 130, radius: 300 };
   const phone = matchMedia('(pointer: coarse)').matches;
-  const qualitySwitches = [];
   buildGround(THREE, scene, track);
   buildSideStreets(THREE, scene, map);
   buildCanal(THREE, scene, track, map);
   buildRoad(THREE, scene, track, map);
-  buildCity(THREE, scene, track, map, { cell: phone ? 64 : 128, detail });
+  buildCity(THREE, scene, track, map, { cell: phone ? 64 : 128 });
   placeLandmarks(THREE, scene, track);
-  buildStreet(THREE, scene, track, map, { detail, qualitySwitches });
+  const street = buildStreet(THREE, scene, track, map);
   buildStartGate(THREE, scene, track);
 
   // The shadow area travels with the player, reaching further ahead than behind. It moves in
@@ -173,6 +170,7 @@ export function createWorld(THREE, track) {
   const up = toSun.clone().cross(right);
   const target = new THREE.Vector3();
   function follow(x, z, heading = 0) {
+    street.update(x, z);
     const { left, right: edge } = sun.shadow.camera;
     const reach = (edge - left) / 2;
     target.set(x - Math.sin(heading) * reach * 0.6, 0, z - Math.cos(heading) * reach * 0.6);
@@ -185,7 +183,5 @@ export function createWorld(THREE, track) {
     sun.position.copy(target).addScaledVector(toSun, 260);
   }
 
-  const setDetail = (detailed) => qualitySwitches.forEach((change) => change(detailed));
-
-  return { scene, camera, renderer, environment, shadowLight: sun, follow, setDetail };
+  return { scene, camera, renderer, environment, shadowLight: sun, follow, setDetail: street.setDetail };
 }

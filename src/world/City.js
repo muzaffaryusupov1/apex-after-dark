@@ -6,6 +6,7 @@ const BAY = 3.3;
 const FLOOR = 3;
 const SHOP_HEIGHT = 3.6;
 const TILE = 8; // Bays and floors in one facade texture.
+const DETAIL_REACH = 110; // Metres from the circuit.
 
 const FACADES = {
   // Soviet panel blocks, market halls and public buildings, and one-storey houses.
@@ -21,8 +22,8 @@ function describe({ levels, area, id }) {
 }
 
 // Extrudes the outlines from the map: walls in whole window bays, shops at street level, flat roofs.
-// detail: facades near this point also get real balconies and air conditioners.
-export function buildCity(THREE, scene, track, map, { cell, detail }) {
+// Facades that face the circuit also get real balconies and air conditioners.
+export function buildCity(THREE, scene, track, map, { cell }) {
   const balconies = [];
   const glazed = [];
   const coolers = [];
@@ -67,6 +68,15 @@ export function buildCity(THREE, scene, track, map, { cell, detail }) {
     }
   }
 
+  const facesRoad = ([ax, az], [bx, bz]) => {
+    const x = (ax + bx) / 2;
+    const z = (az + bz) / 2;
+    if (track.clearance(x, z) > DETAIL_REACH) return false;
+    const road = track.pointAt(track.project(x, z).s);
+    const away = Math.hypot(road.x - x, road.z - z) || 1;
+    return ((bz - az) * (road.x - x) - (bx - ax) * (road.z - z)) / (away * Math.hypot(bx - ax, bz - az)) > -0.25;
+  };
+
   const replaced = new Set(track.landmarks.flatMap((landmark) => landmark.buildings));
   for (const building of map.buildings) {
     if (replaced.has(building.id)) continue;
@@ -83,7 +93,7 @@ export function buildCity(THREE, scene, track, map, { cell, detail }) {
       const bays = Math.max(1, Math.round(length / BAY));
       const plain = length < 1.6 ? 0 : (id + i) % TILE;
       addWall(style, from, to, base, height, length < 1.6 ? 0.05 : bays, plain, tint);
-      if (style !== 'house' && length > 6 && Math.hypot(from[0] - detail.x, from[1] - detail.z) < detail.radius) {
+      if (style !== 'house' && length > 6 && facesRoad(from, to)) {
         addDetails({ from, to, length, bays, shift: plain, base, floors: shops ? floors - 1 : floors, blocks: style === 'block' });
       }
       if (!shops) return;
